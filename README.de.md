@@ -2,6 +2,8 @@
 
 Ein Ball am Seil, der über deinem Linux-Desktop hängt. Zieh ihn, schwing ihn, wirf ihn, schneide ihn ab. Im App-Menü heißt er **Ropeball**.
 
+Dies ist ein freies Linux-Projekt von Deviablo und **nicht die macOS-App MenuRopeBall von Max Schneider**, siehe [Lizenz](#lizenz).
+
 *English version: [README.md](README.md)*
 
 ## Herunterladen
