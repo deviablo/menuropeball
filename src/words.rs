@@ -29,8 +29,8 @@ const GERMAN: &[(&str, &str)] = &[
     ("Start after signing in", "Nach dem Anmelden starten"),
     ("Restore defaults", "Standardwerte"),
     (
-        "Ropeball does not work on this desktop. It runs on COSMIC, KDE Plasma, Sway and Hyprland with Wayland, but not on GNOME.",
-        "Ropeball läuft auf diesem Desktop nicht. Es läuft unter COSMIC, KDE Plasma, Sway und Hyprland mit Wayland, aber nicht unter GNOME.",
+        "Ropeball cannot be shown on this desktop. It runs on COSMIC, KDE Plasma, Sway, Hyprland and GNOME, and on X11 desktops with transparent windows.",
+        "Ropeball kann auf diesem Desktop nicht angezeigt werden. Es läuft unter COSMIC, KDE Plasma, Sway, Hyprland und GNOME sowie auf X11-Desktops mit durchsichtigen Fenstern.",
     ),
     ("Could not save: ", "Speichern fehlgeschlagen: "),
 ];

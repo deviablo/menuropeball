@@ -1,6 +1,6 @@
 //! The icon in the panel and its menu.
 
-use crate::Wish;
+use crate::game::Wish;
 use ksni::blocking::TrayMethods;
 use ksni::menu::{MenuItem, StandardItem};
 use ropeball::settings::Design;

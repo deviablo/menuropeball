@@ -31,7 +31,7 @@ fn main() -> glib::ExitCode {
 
 fn say_sorry(app: &adw::Application) {
     let text = gtk::Label::builder()
-        .label(t("Ropeball does not work on this desktop. It runs on COSMIC, KDE Plasma, Sway and Hyprland with Wayland, but not on GNOME."))
+        .label(t("Ropeball cannot be shown on this desktop. It runs on COSMIC, KDE Plasma, Sway, Hyprland and GNOME, and on X11 desktops with transparent windows."))
         .wrap(true)
         .max_width_chars(45)
         .margin_top(MARGIN)

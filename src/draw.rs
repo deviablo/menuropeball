@@ -30,6 +30,22 @@ pub struct Area {
     pub height: i32,
 }
 
+impl Area {
+    /// The smallest area with both in it.
+    pub fn with(self, other: Area) -> Area {
+        if self.width == 0 || self.height == 0 {
+            return other;
+        }
+        if other.width == 0 || other.height == 0 {
+            return self;
+        }
+        let (x, y) = (self.x.min(other.x), self.y.min(other.y));
+        let right = (self.x + self.width).max(other.x + other.width);
+        let bottom = (self.y + self.height).max(other.y + other.height);
+        Area { x, y, width: right - x, height: bottom - y }
+    }
+}
+
 /// Everything `paint` may touch, cut to the buffer.
 pub fn area(toy: &Toy, scale: f32, width: i32, height: i32) -> Area {
     let r = toy.radius();
@@ -49,6 +65,25 @@ pub fn area(toy: &Toy, scale: f32, width: i32, height: i32) -> Area {
 
 fn shadow(toy: &Toy) -> Vec2 {
     toy.ball() + vec2(0.0, toy.radius() * SHADOW_DROP)
+}
+
+/// Where the mouse can take hold of the ball: strips in the shape of a disc,
+/// each as x, y, width and height.
+pub fn grip(toy: &Toy, scale: f32) -> Vec<[i32; 4]> {
+    const STRIP: f32 = 4.0;
+    if toy.is_leaving() {
+        return Vec::new();
+    }
+    let (ball, radius) = (toy.ball() * scale, toy.radius() * scale);
+    let strips = (radius * 2.0 / STRIP).ceil() as usize;
+    (0..strips)
+        .map(|i| {
+            let y = -radius + i as f32 * STRIP;
+            let half = (radius * radius - (y + STRIP / 2.0).powi(2)).max(0.0).sqrt();
+            let (left, top) = ((ball.x - half).round(), (ball.y + y).round());
+            [left as i32, top as i32, (half * 2.0).round() as i32, STRIP as i32]
+        })
+        .collect()
 }
 
 pub fn clear(canvas: &mut [u8], stride: i32, area: Area) {

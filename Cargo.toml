@@ -29,6 +29,10 @@ smithay-client-toolkit = { version = "0.21.1", default-features = false, feature
 tiny-skia = "0.12.0"
 wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
 
+[dependencies.x11rb]
+version = "0.14"
+features = ["cursor", "randr", "resource_manager", "shape"]
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
