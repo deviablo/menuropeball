@@ -186,4 +186,24 @@ mod tests {
         let wild = Settings::parse("bounce_factor = 5\nrope_length = -3");
         assert_eq!((wild.bounce, wild.rope_length), (2.0, 60.0));
     }
+
+    /// Whatever is in the file, the values stay within their limits.
+    #[test]
+    fn random_files_do_no_harm() {
+        let parts = "design radius bounce_factor roped rope_length rope_stiffness rope_colour = # - . e inf NaN true 9 0 1e39 -1 ü \u{0} \n \r tyre";
+        let parts: Vec<&str> = parts.split(' ').collect();
+        let mut seed = 1u64;
+        for _ in 0..50_000 {
+            let mut text = String::new();
+            for _ in 0..12 {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                text.push_str(parts[(seed >> 33) as usize % parts.len()]);
+            }
+            let s = Settings::parse(&text);
+            assert!(Settings::BOUNCE.contains(&s.bounce));
+            assert!(Settings::ROPE_LENGTH.contains(&s.rope_length));
+            assert!(Settings::ROPE_STIFFNESS.contains(&s.rope_stiffness));
+            assert!(s.rope_colour <= 0xffffff);
+        }
+    }
 }

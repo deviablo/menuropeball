@@ -42,7 +42,12 @@ pub fn set(enabled: bool) -> io::Result<()> {
     let path = path();
     if enabled {
         fs::create_dir_all(path.parent().unwrap())?;
-        fs::write(path, entry(&sibling("my-menuropeball")?))
+        let program = sibling("my-menuropeball")?;
+        // A line break would start a line of its own in the entry.
+        if program.to_string_lossy().contains(char::is_control) {
+            return Err(io::Error::other("strange name of the program's folder"));
+        }
+        fs::write(path, entry(&program))
     } else {
         match fs::remove_file(path) {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),

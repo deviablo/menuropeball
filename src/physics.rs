@@ -832,4 +832,66 @@ mod tests {
         toy.advance(FRAME);
         assert!(toy.rope().count() > 0, "the cut rope is still seen");
     }
+
+    /// Hours of a child at the mouse: everything at any time in any order.
+    #[test]
+    fn survives_wild_use() {
+        std::thread::scope(|threads| {
+            for seed in 1..=8u64 {
+                threads.spawn(move || wild_use(seed));
+            }
+        });
+    }
+
+    fn wild_use(mut seed: u64) {
+        let mut random = move |n: u32| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) as u32 % n
+        };
+        let mut set = SET;
+        let mut size = vec2(W, H);
+        let mut toy = Toy::new(size.x, size.y, set);
+        let mut now = 0.0;
+        for _ in 0..12_000 {
+            now += random(100) as f64 / 1000.0;
+            let mouse = vec2(random(5000) as f32 - 1000.0, random(4000) as f32 - 1000.0);
+            match random(40) {
+                0 => {
+                    set = Settings {
+                        design: Design::ALL[random(9) as usize],
+                        bounce: random(3) as f32,
+                        roped: random(4) > 0,
+                        rope_length: 60.0 + random(741) as f32,
+                        rope_stiffness: random(2) as f32,
+                        ..SET
+                    };
+                    toy.apply(set);
+                }
+                1 => {
+                    // From a tiny window to a wall of screens.
+                    size = vec2(1.0 + random(8000) as f32, 1.0 + random(4000) as f32);
+                    toy.resize(size.x, size.y);
+                }
+                2 if random(10) == 0 => toy.cut(),
+                3..=6 => {
+                    toy.grab(toy.ball(), now);
+                }
+                7..=9 => toy.let_go(now),
+                10..=20 => toy.drag_to(mouse, now),
+                _ => toy.advance(random(300) as f32 / 1000.0),
+            }
+            let area = crate::draw::area(&toy, 1.75, size.x as i32, size.y as i32);
+            assert!(area.x >= 0 && area.x + area.width <= size.x as i32);
+            assert!(area.y >= 0 && area.y + area.height <= size.y as i32);
+            let all =
+                toy.rope().chain([toy.ball(), toy.ring(), toy.vel, vec2(toy.angle, toy.spin)]);
+            for p in all {
+                assert!(p.x.is_finite() && p.y.is_finite(), "{set:?} {size:?}");
+                assert!(p.length() < 100_000.0, "{p:?} {set:?} {size:?}");
+            }
+            if toy.is_gone() {
+                toy = Toy::new(size.x, size.y, set);
+            }
+        }
+    }
 }

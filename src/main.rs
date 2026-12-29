@@ -78,9 +78,10 @@ fn main() {
 }
 
 fn run() -> Result<(), Box<dyn Error>> {
-    if control::send(Word::Again).is_ok() {
-        return Ok(()); // the ball that is running already takes over
-    }
+    // Held until the end, so that there is never a second ball.
+    let Some(_only) = control::only_one()? else {
+        return Ok(control::send(Word::Again)?); // the running ball takes over
+    };
     let conn = Connection::connect_to_env()
         .map_err(|e| format!("no connection to a Wayland desktop ({e})"))?;
     let (globals, queue) = registry_queue_init(&conn)?;
@@ -92,19 +93,6 @@ fn run() -> Result<(), Box<dyn Error>> {
     let shm = Shm::bind(&globals, &qh)?;
     let viewporter: WpViewporter = globals.bind(&qh, 1..=1, Scaling)?;
     let fractional: Option<WpFractionalScaleManagerV1> = globals.bind(&qh, 1..=1, Scaling).ok();
-
-    let surface = compositor.create_surface(&qh);
-    let viewport = viewporter.get_viewport(&surface, &qh, Scaling);
-    let fractional_scale = fractional.map(|m| m.get_fractional_scale(&surface, &qh, Scaling));
-
-    // Until the first picture the ball is nowhere, so take no clicks at all.
-    surface.set_input_region(Some(Region::new(&compositor)?.wl_region()));
-    let layer =
-        layer_shell.create_layer_surface(&qh, surface, Layer::Top, Some("my-menuropeball"), None);
-    layer.set_anchor(Anchor::all());
-    layer.set_exclusive_zone(0); // leave the panels their place
-    layer.set_keyboard_interactivity(KeyboardInteractivity::None);
-    layer.commit();
 
     let (wishes, from_outside) = channel::channel();
     let heard = wishes.clone();
@@ -135,6 +123,11 @@ fn run() -> Result<(), Box<dyn Error>> {
     handle.insert_source(from_outside, on_wish).map_err(|e| e.error)?;
 
     let mut app = App {
+        layer_shell,
+        viewporter,
+        fractional,
+        place: None,
+        lost: 0,
         settings,
         tray,
         painter: Painter::default(),
@@ -143,9 +136,6 @@ fn run() -> Result<(), Box<dyn Error>> {
         outputs: OutputState::new(&globals, &qh),
         compositor,
         shm,
-        layer,
-        viewport,
-        fractional_scale,
         pointer: None,
         size: (0, 0),
         scale: 1.0,
@@ -157,6 +147,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         error: None,
         exit: false,
     };
+    app.find_place(&qh)?;
     while !app.exit {
         match events.dispatch(None, &mut app) {
             Err(calloop::Error::IoError(e)) if e.kind() == ErrorKind::Interrupted => {}
@@ -221,7 +212,32 @@ impl Screen {
     }
 }
 
+/// The layer over a screen. Goes away together with the screen.
+struct Place {
+    layer: LayerSurface,
+    viewport: WpViewport,
+    fractional_scale: Option<WpFractionalScaleV1>,
+    since: Instant,
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        // These two have to go before their surface.
+        self.viewport.destroy();
+        if let Some(scale) = &self.fractional_scale {
+            scale.destroy();
+        }
+    }
+}
+
 struct App {
+    layer_shell: LayerShell,
+    viewporter: WpViewporter,
+    fractional: Option<WpFractionalScaleManagerV1>,
+    /// None while there is no screen.
+    place: Option<Place>,
+    /// How often in a row a new place was taken away at once.
+    lost: u32,
     settings: Settings,
     tray: Option<tray::Handle>,
     painter: Painter,
@@ -230,9 +246,6 @@ struct App {
     outputs: OutputState,
     compositor: CompositorState,
     shm: Shm,
-    layer: LayerSurface,
-    viewport: WpViewport,
-    fractional_scale: Option<WpFractionalScaleV1>,
     pointer: Option<ThemedPointer>,
     /// Logical pixels.
     size: (u32, u32),
@@ -249,6 +262,52 @@ struct App {
 }
 
 impl App {
+    /// Asks for a layer on the screen the desktop thinks best.
+    fn find_place(&mut self, qh: &QueueHandle<Self>) -> Result<(), Box<dyn Error>> {
+        let surface = self.compositor.create_surface(qh);
+        let viewport = self.viewporter.get_viewport(&surface, qh, Scaling);
+        let fractional = self.fractional.as_ref();
+        let fractional_scale = fractional.map(|m| m.get_fractional_scale(&surface, qh, Scaling));
+
+        // Until the first picture the ball is nowhere, so take no clicks at all.
+        surface.set_input_region(Some(Region::new(&self.compositor)?.wl_region()));
+        let name = Some("my-menuropeball");
+        let layer = self.layer_shell.create_layer_surface(qh, surface, Layer::Top, name, None);
+        layer.set_anchor(Anchor::all());
+        layer.set_exclusive_zone(0); // leave the panels their place
+        layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+        layer.commit();
+        self.place = Some(Place { layer, viewport, fractional_scale, since: Instant::now() });
+        Ok(())
+    }
+
+    /// The screen is gone: move to another one, or wait until there is one.
+    fn lose_place(&mut self, qh: &QueueHandle<Self>) {
+        let Some(place) = self.place.take() else { return };
+        self.lost = if place.since.elapsed().as_secs() < 2 { self.lost + 1 } else { 0 };
+        self.screen = None;
+        self.frame_pending = false;
+        self.last_frame = None;
+        if let Some(toy) = &mut self.toy {
+            toy.let_go(self.started.elapsed().as_secs_f64());
+        }
+        // Do not ask forever if the desktop does not want the ball.
+        if self.lost < 5 && self.outputs.outputs().next().is_some() {
+            self.or_give_up(|app| app.find_place(qh));
+        }
+    }
+
+    fn or_give_up(&mut self, what: impl FnOnce(&mut Self) -> Result<(), Box<dyn Error>>) {
+        if let Err(error) = what(self) {
+            self.error = Some(error);
+            self.exit = true;
+        }
+    }
+
+    fn is_ours(&self, surface: &wl_surface::WlSurface) -> bool {
+        self.place.as_ref().is_some_and(|p| p.layer.wl_surface() == surface)
+    }
+
     fn fulfil(&mut self, wish: Wish, qh: &QueueHandle<Self>) {
         match wish {
             Wish::Show if self.toy.is_some() => {}
@@ -293,14 +352,11 @@ impl App {
         if self.frame_pending {
             return;
         }
-        if let Err(error) = self.draw(qh) {
-            self.error = Some(error);
-            self.exit = true;
-        }
+        self.or_give_up(|app| app.draw(qh));
     }
 
     fn draw(&mut self, qh: &QueueHandle<Self>) -> Result<(), Box<dyn Error>> {
-        if self.size.0 == 0 || self.size.1 == 0 {
+        if self.place.is_none() || self.size.0 == 0 || self.size.1 == 0 {
             return Ok(());
         }
         let now = Instant::now();
@@ -312,6 +368,7 @@ impl App {
             }
         }
 
+        let Some(place) = &self.place else { return Ok(()) };
         let width = (self.size.0 as f32 * self.scale).round() as i32;
         let height = (self.size.1 as f32 * self.scale).round() as i32;
         let screen = match &mut self.screen {
@@ -319,7 +376,7 @@ impl App {
             other => other.insert(Screen::new(&self.shm, width, height)?),
         };
 
-        let surface = self.layer.wl_surface();
+        let surface = place.layer.wl_surface();
         let free = screen.free_buffer()?;
         if let Some(i) = free {
             let area = self.toy.as_ref().map(|t| draw::area(t, self.scale, width, height));
@@ -344,7 +401,7 @@ impl App {
                 None => surface.damage_buffer(0, 0, width, height),
             }
             buffer.attach_to(surface)?;
-            self.viewport.set_destination(self.size.0 as i32, self.size.1 as i32);
+            place.viewport.set_destination(self.size.0 as i32, self.size.1 as i32);
 
             // Clicks only on the ball: a stack of strips in the shape of a disc.
             let region = Region::new(&self.compositor)?;
@@ -372,7 +429,7 @@ impl App {
         if moving {
             surface.frame(qh, FrameCallbackData(surface.clone()));
         }
-        self.layer.commit();
+        place.layer.commit();
         Ok(())
     }
 
@@ -400,7 +457,7 @@ impl PointerHandler for App {
         events: &[PointerEvent],
     ) {
         for event in events {
-            if &event.surface != self.layer.wl_surface() {
+            if !self.is_ours(&event.surface) {
                 continue;
             }
             let now = self.started.elapsed().as_secs_f64();
@@ -438,20 +495,22 @@ impl PointerHandler for App {
 }
 
 impl LayerShellHandler for App {
-    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &LayerSurface) {
-        self.exit = true;
+    fn closed(&mut self, _: &Connection, qh: &QueueHandle<Self>, layer: &LayerSurface) {
+        if self.is_ours(layer.wl_surface()) {
+            self.lose_place(qh);
+        }
     }
 
     fn configure(
         &mut self,
         _: &Connection,
         qh: &QueueHandle<Self>,
-        _: &LayerSurface,
+        layer: &LayerSurface,
         configure: LayerSurfaceConfigure,
         _: u32,
     ) {
         let (width, height) = configure.new_size;
-        if width == 0 || height == 0 {
+        if width == 0 || height == 0 || !self.is_ours(layer.wl_surface()) {
             return;
         }
         let first = self.size == (0, 0);
@@ -473,7 +532,7 @@ impl CompositorHandler for App {
         surface: &wl_surface::WlSurface,
         factor: i32,
     ) {
-        if self.fractional_scale.is_none() && surface == self.layer.wl_surface() {
+        if self.fractional.is_none() && self.is_ours(surface) {
             self.set_scale(factor as f32, qh);
         }
     }
@@ -487,9 +546,17 @@ impl CompositorHandler for App {
     ) {
     }
 
-    fn frame(&mut self, _: &Connection, qh: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {
-        self.frame_pending = false;
-        self.refresh(qh);
+    fn frame(
+        &mut self,
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+        surface: &wl_surface::WlSurface,
+        _: u32,
+    ) {
+        if self.is_ours(surface) {
+            self.frame_pending = false;
+            self.refresh(qh);
+        }
     }
 
     fn surface_enter(
@@ -599,7 +666,12 @@ impl OutputHandler for App {
     fn output_state(&mut self) -> &mut OutputState {
         &mut self.outputs
     }
-    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
+    fn new_output(&mut self, _: &Connection, qh: &QueueHandle<Self>, _: wl_output::WlOutput) {
+        if self.place.is_none() {
+            self.lost = 0;
+            self.or_give_up(|app| app.find_place(qh));
+        }
+    }
     fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
 }

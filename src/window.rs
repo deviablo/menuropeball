@@ -171,7 +171,7 @@ impl Window {
                 window.close();
             }
         });
-        // The rope can also be switched in the panel meanwhile.
+        // Someone may have edited the file meanwhile.
         window.connect_is_active_notify(move |window| {
             if window.is_active() {
                 this.settings.set(Settings::load());
