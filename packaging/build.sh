@@ -65,7 +65,7 @@ Architecture: $ARCH
 Maintainer: Deviablo <noreply@github.com>
 Installed-Size: $(du -sk --exclude=DEBIAN "$ROOT" | cut -f1)
 Depends: libc6 (>= $GLIBC), libgcc-s1, libgtk-4-1 (>= 4.14), libadwaita-1-0 (>= 1.5)
-Section: games
+Section: misc
 Priority: optional
 Homepage: $URL
 Description: Ball on a rope for your desktop
