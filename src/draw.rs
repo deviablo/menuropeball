@@ -3,7 +3,7 @@
 
 use crate::physics::{Toy, Vec2, vec2};
 use crate::settings::Design;
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 use tiny_skia::{
     Color, FillRule, FilterQuality, GradientStop, LineCap, LineJoin, Mask, Paint, Path,
     PathBuilder, Pixmap, PixmapMut, PixmapPaint, Point, RadialGradient, Shader, SpreadMode, Stroke,
@@ -14,6 +14,7 @@ use tiny_skia::{
 const SHADOW: f32 = 1.3;
 const SHADOW_DROP: f32 = 0.18;
 const DONUT_HOLE: f32 = 0.3;
+const TYRE_HOLE: f32 = 0.5;
 
 fn rgb(hex: u32, alpha: u8) -> Color {
     let [_, r, g, b] = hex.to_be_bytes();
@@ -73,7 +74,12 @@ impl Painter {
             GradientStop::new(0.6, rgb(0x000000, 80)),
             GradientStop::new(1.0, rgb(0x000000, 0)),
         ];
-        fill(pixmap, ts, circle(c, r * SHADOW), gradient(c, r * SHADOW, stops));
+        let mut shape = PathBuilder::new();
+        shape.push_circle(c.x, c.y, r * SHADOW);
+        if let Some(hole) = hole(toy.settings().design) {
+            shape.push_circle(toy.ball().x, toy.ball().y, r * hole);
+        }
+        fill(pixmap, ts, shape.finish(), gradient(c, r * SHADOW, stops));
 
         if let Some(path) = rope_path(toy) {
             let colour = toy.settings().rope_colour;
@@ -83,7 +89,9 @@ impl Painter {
 
         self.ball(pixmap, toy.settings().design, toy.ball() * scale, r * scale, toy.angle());
 
-        if toy.settings().roped {
+        // A yo-yo has its string on the axle, a balloon has a knot.
+        let ringed = !matches!(toy.settings().design, Design::YoYo | Design::Balloon);
+        if toy.settings().roped && ringed {
             let ring = circle(toy.ring(), 5.0);
             if let Some(ring) = ring {
                 line(pixmap, ts, &ring, 4.0, rgb(0x6b4a12, 255));
@@ -113,7 +121,8 @@ impl Painter {
             GradientStop::new(0.6, rgb(0x3a0a1e, 0)),
             GradientStop::new(1.0, rgb(0x3a0a1e, 140)),
         ];
-        let shape = outline(design, at, radius);
+        let place = Transform::from_translate(at.x, at.y).pre_rotate(angle.to_degrees());
+        let shape = outline(design, radius).and_then(|p| p.transform(place));
         fill(pixmap, Transform::identity(), shape, gradient(light, radius * 1.6, stops));
     }
 }
@@ -135,8 +144,8 @@ fn pattern(design: Design, radius: f32) -> Option<Pixmap> {
     let middle = size as f32 / 2.0;
     let mut pixmap = Pixmap::new(size, size)?;
     let mut mask = Mask::new(size, size)?;
-    let shape = outline(design, vec2(middle, middle), radius)?;
-    mask.fill_path(&shape, FillRule::EvenOdd, true, Transform::identity());
+    let place = Transform::from_translate(middle, middle);
+    mask.fill_path(&outline(design, radius)?, FillRule::EvenOdd, true, place);
     let mut art = Art {
         pixmap,
         mask,
@@ -144,22 +153,52 @@ fn pattern(design: Design, radius: f32) -> Option<Pixmap> {
         ts: Transform::from_translate(middle, middle).pre_scale(radius / 100.0, radius / 100.0),
     };
     match design {
-        Design::Band => {
-            art.all(0xff6a4d);
-            art.path(0xfff3dc, 0.0, band(100.0));
-        }
-        Design::Beach => {
-            let pole = vec2(-12.0, -22.0);
-            for (i, colour) in
-                [0xe8413c, 0xfdfaf2, 0x2f7fd6, 0xfdfaf2, 0xf7c52d, 0xfdfaf2].into_iter().enumerate()
-            {
-                let far = |i: usize| {
-                    let a = i as f32 / 6.0 * TAU + 0.3;
-                    pole + vec2(a.cos(), a.sin()) * 300.0
-                };
-                art.polygon(colour, &[pole, far(i), far(i + 1)]);
+        Design::TableTennis => {
+            art.all(0xfaf6ea);
+            art.path(0xd5cdb8, 4.0, circle(vec2(0.0, -150.0), 150.0));
+            for x in [-42.0, 0.0, 42.0] {
+                art.polygon(0x2c4a8a, &star(vec2(x, 32.0 - x.abs() * 0.12), 20.0));
             }
-            art.path(0xfdfaf2, 0.0, circle(pole, 14.0));
+        }
+        Design::Football => {
+            let (white, black) = (0xf7f7f4, 0x25252b);
+            art.all(white);
+            let corner = |centre: Vec2, turn: f32, i: usize| {
+                centre + direction(turn + i as f32 / 5.0 * TAU) * 34.0
+            };
+            let middle = vec2(0.0, 0.0);
+            let outer = |i: usize| direction(i as f32 / 5.0 * TAU) * 100.0;
+            for i in 0..5 {
+                let turn = i as f32 / 5.0 * TAU;
+                art.path(black, 4.0, straight(corner(middle, 0.0, i), direction(turn) * 66.0));
+                art.polygon(black, &[0, 1, 2, 3, 4].map(|k| corner(outer(i), turn + PI, k)));
+            }
+            art.polygon(black, &[0, 1, 2, 3, 4].map(|k| corner(middle, 0.0, k)));
+        }
+        Design::Balloon => {
+            art.all(0xe5383f);
+            art.path(0xa81e2b, 5.0, straight(vec2(-7.0, -85.0), vec2(7.0, -85.0)));
+        }
+        Design::YoYo => {
+            art.all(0xd8342f);
+            art.path(0xfff3dc, 7.0, circle(vec2(0.0, 0.0), 82.0));
+            art.path(0xffcf3f, 0.0, circle(vec2(0.0, 0.0), 62.0));
+            art.polygon(0xd8342f, &star(vec2(0.0, 0.0), 50.0));
+            art.path(0xe9ebef, 0.0, circle(vec2(0.0, 0.0), 12.0));
+        }
+        Design::Tyre => {
+            art.all(0x37373d);
+            for i in 0..36 {
+                let out = direction(i as f32 / 36.0 * TAU);
+                art.path(0x18181b, 6.0, straight(out * 90.0, out * 104.0));
+            }
+            art.path(0x505058, 2.5, circle(vec2(0.0, 0.0), 85.0));
+            art.path(0x505058, 2.5, circle(vec2(0.0, 0.0), 60.0));
+            for i in [0, 1, 2, 3, 4, 9, 10, 11, 12, 13] {
+                // Something like the maker's name.
+                let out = direction((i as f32 - 2.0) / 18.0 * TAU);
+                art.path(0xd9d9dd, 5.0, straight(out * 68.0, out * 77.0));
+            }
         }
         Design::Basketball => {
             art.all(0xe9822f);
@@ -243,14 +282,45 @@ impl Art {
     }
 }
 
-/// The edge of the ball; with `EvenOdd` the donut gets its hole.
-fn outline(design: Design, at: Vec2, radius: f32) -> Option<Path> {
+/// The edge of the toy around 0, 0; with `EvenOdd` donut and tyre get their holes.
+fn outline(design: Design, radius: f32) -> Option<Path> {
     let mut path = PathBuilder::new();
-    path.push_circle(at.x, at.y, radius);
-    if design == Design::Donut {
-        path.push_circle(at.x, at.y, radius * DONUT_HOLE);
+    if design == Design::Balloon {
+        path.move_to(-0.05, -0.86);
+        path.cubic_to(-0.55, -0.80, -0.85, -0.40, -0.85, 0.10);
+        path.cubic_to(-0.85, 0.62, -0.45, 1.0, 0.0, 1.0);
+        path.cubic_to(0.45, 1.0, 0.85, 0.62, 0.85, 0.10);
+        path.cubic_to(0.85, -0.40, 0.55, -0.80, 0.05, -0.86);
+        path.line_to(0.13, -1.0);
+        path.line_to(-0.13, -1.0);
+        path.close();
+        return path.finish()?.transform(Transform::from_scale(radius, radius));
+    }
+    path.push_circle(0.0, 0.0, radius);
+    if let Some(hole) = hole(design) {
+        path.push_circle(0.0, 0.0, radius * hole);
     }
     path.finish()
+}
+
+fn hole(design: Design) -> Option<f32> {
+    match design {
+        Design::Donut => Some(DONUT_HOLE),
+        Design::Tyre => Some(TYRE_HOLE),
+        _ => None,
+    }
+}
+
+/// 0 is up, then clockwise.
+fn direction(angle: f32) -> Vec2 {
+    vec2(angle.sin(), -angle.cos())
+}
+
+fn star(centre: Vec2, radius: f32) -> [Vec2; 10] {
+    std::array::from_fn(|i| {
+        let r = if i % 2 == 0 { radius } else { radius * 0.42 };
+        centre + direction(i as f32 / 10.0 * TAU) * r
+    })
 }
 
 fn darker(colour: u32) -> u32 {
@@ -310,23 +380,6 @@ fn rope_path(toy: &Toy) -> Option<Path> {
     path.finish()
 }
 
-/// The light band around the ball, for a ball at 0, 0 with its ring on top.
-fn band(radius: f32) -> Option<Path> {
-    const TOP: f32 = -0.42; // angle on the rim, 0 is the middle
-    const BOTTOM: f32 = 0.18;
-    const BULGE: f32 = 0.5; // how far the band curves towards the viewer
-    let rim = |a: f32| (1.1 * radius * a.cos(), radius * a.sin());
-    let mut path = PathBuilder::new();
-    let (x, y) = rim(TOP);
-    path.move_to(-x, y);
-    path.quad_to(0.0, y + BULGE * radius, x, y);
-    let (x, y) = rim(BOTTOM);
-    path.line_to(x, y);
-    path.quad_to(0.0, y + BULGE * radius, -x, y);
-    path.close();
-    path.finish()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -336,13 +389,9 @@ mod tests {
     #[test]
     fn paints_only_inside_its_area_and_clears_all_of_it() {
         let (w, h) = (1050, 875);
-        for (scale, radius, design) in [
-            (1.0, 80.0, Design::Beach),
-            (1.75, 34.0, Design::Band),
-            (1.75, 16.0, Design::Donut),
-            (2.0, 50.0, Design::Eight),
-        ] {
-            let set = Settings { radius, design, ..Settings::DEFAULT };
+        for (i, design) in Design::ALL.into_iter().enumerate() {
+            let scale = [1.0, 1.75, 2.0][i % 3];
+            let set = Settings { design, ..Settings::DEFAULT };
             let mut toy = Toy::new(w as f32 / scale, h as f32 / scale, set);
             let mut painter = Painter::default();
             for frame in 0..240 {
@@ -362,7 +411,7 @@ mod tests {
                 painter.paint(&mut pixmap.as_mut(), &toy, scale);
                 let area = area(&toy, scale, w as i32, h as i32);
                 clear(pixmap.data_mut(), w as i32 * 4, area);
-                assert!(pixmap.data().iter().all(|b| *b == 0), "frame {frame}, scale {scale}");
+                assert!(pixmap.data().iter().all(|b| *b == 0), "{design:?}, frame {frame}");
             }
         }
     }
@@ -373,8 +422,8 @@ mod tests {
         for (i, a) in all.iter().enumerate() {
             assert!(all[..i].iter().all(|b| a.data() != b.data()));
         }
-        // Red stays red: the stripe ball is coral, not blue.
-        let p = all[0].pixel(32, 58).unwrap();
+        // Red stays red: the basketball is orange, not blue.
+        let p = all[2].pixel(24, 40).unwrap();
         assert!(p.red() > p.blue());
     }
 
@@ -383,20 +432,23 @@ mod tests {
     #[ignore]
     fn preview() {
         let dir = std::env::var("PREVIEW_DIR").unwrap();
-        let mut sheet = Pixmap::new(6 * 220, 220).unwrap();
+        let mut sheet = Pixmap::new(9 * 160, 380).unwrap();
         sheet.fill(Color::from_rgba8(110, 130, 150, 255));
         let plain = PixmapPaint::default();
         for (i, design) in Design::ALL.into_iter().enumerate() {
-            let x = i as i32 * 220;
+            let x = i as i32 * 160;
             let ts = Transform::identity();
-            let big = picture(design, 150).unwrap();
+            let big = picture(design, 140).unwrap();
             sheet.draw_pixmap(x + 10, 10, big.as_ref(), &plain, ts, None);
-            let small = picture(design, 24).unwrap();
-            sheet.draw_pixmap(x + 80, 180, small.as_ref(), &plain, ts, None);
+            // In the size it has on the screen.
+            let size = design.body().radius * 2.0;
+            let real = picture(design, size as u32).unwrap();
+            let left = x + 80 - size as i32 / 2;
+            sheet.draw_pixmap(left, 350 - size as i32, real.as_ref(), &plain, ts, None);
         }
         sheet.save_png(format!("{dir}/designs.png")).unwrap();
 
-        let set = Settings { design: Design::Beach, rope_colour: 0x4aa3df, ..Settings::DEFAULT };
+        let set = Settings { design: Design::Tyre, rope_colour: 0x4aa3df, ..Settings::DEFAULT };
         let mut toy = Toy::new(500.0, 420.0, set);
         for _ in 0..1800 {
             toy.advance(1.0 / 60.0);

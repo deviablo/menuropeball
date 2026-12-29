@@ -31,7 +31,7 @@ fn entry(program: &Path) -> String {
             _ => quoted.push(c),
         }
     }
-    format!("[Desktop Entry]\nType=Application\nName=My Menuropeball\nExec=\"{quoted}\"\n")
+    format!("[Desktop Entry]\nType=Application\nName=Ropeball\nExec=\"{quoted}\"\n")
 }
 
 pub fn is_enabled() -> bool {

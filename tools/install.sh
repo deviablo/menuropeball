@@ -18,7 +18,9 @@ fi
 cargo build --release
 install -Dm755 -t "$bin" target/release/my-menuropeball target/release/my-menuropeball-settings
 install -Dm644 "data/$id.svg" "$icon"
-# With the whole path, because ~/.local/bin is not always searched.
+# With whole paths: ~/.local/bin is not always searched, and COSMIC does not
+# see an icon folder that was made after signing in.
 mkdir -p "$share/applications"
-sed "s|^Exec=.*|Exec=\"$bin/my-menuropeball\"|" "data/$id.desktop" > "$entry"
-echo "Installed. Start: My Menuropeball in the app menu, or $bin/my-menuropeball"
+sed -e "s|^Exec=.*|Exec=\"$bin/my-menuropeball\"|" -e "s|^Icon=.*|Icon=$icon|" \
+    "data/$id.desktop" > "$entry"
+echo "Installed. Start: Ropeball in the app menu, or $bin/my-menuropeball"

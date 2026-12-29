@@ -9,7 +9,9 @@ A ball on a rope that hangs over your Linux desktop. Drag it, swing it, throw it
 - **Left mouse button:** hold the ball, drag it and let go to throw it.
 - **Right mouse button on the ball:** cuts the rope. The ball drops and rolls out of the screen.
 - **Icon in the panel:** the left button shows or hides the ball and brings back one that rolled away, the right button opens a menu with the settings and quit.
-- **Settings:** six designs, size, bounce, length, stiffness and colour of the rope, with or without a rope, start after signing in. Everything takes effect at once.
+- **Settings:** nine toys – table tennis ball, tennis ball, basketball, football, billiard ball, balloon, yo-yo, donut and car tyre –, bounce, length, stiffness and colour of the rope, with or without a rope, start after signing in. Everything takes effect at once.
+
+Each toy has its own size and its own physics: the balloon sinks slowly, the donut lands with a plop, the billiard ball hardly jumps but rolls and rolls, the tyre pulls the rope down, and the yo-yo climbs up its string again.
 
 Clicks next to the ball go to the windows below. Without a panel for icons, start the program again: that brings the ball back or opens the settings.
 

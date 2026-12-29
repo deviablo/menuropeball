@@ -7,45 +7,57 @@ use std::{env, fs, io};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Design {
-    Band,
-    Beach,
-    Basketball,
+    TableTennis,
     Tennis,
-    Donut,
+    Basketball,
+    Football,
     Eight,
+    Balloon,
+    YoYo,
+    Donut,
+    Tyre,
 }
 
 impl Design {
-    pub const ALL: [Design; 6] = [
-        Design::Band,
-        Design::Beach,
-        Design::Basketball,
+    pub const ALL: [Design; 9] = [
+        Design::TableTennis,
         Design::Tennis,
-        Design::Donut,
+        Design::Basketball,
+        Design::Football,
         Design::Eight,
+        Design::Balloon,
+        Design::YoYo,
+        Design::Donut,
+        Design::Tyre,
     ];
 
     /// For the settings file.
     pub fn id(self) -> &'static str {
         match self {
-            Design::Band => "band",
-            Design::Beach => "beach",
-            Design::Basketball => "basketball",
+            Design::TableTennis => "table-tennis",
             Design::Tennis => "tennis",
-            Design::Donut => "donut",
+            Design::Basketball => "basketball",
+            Design::Football => "football",
             Design::Eight => "eight",
+            Design::Balloon => "balloon",
+            Design::YoYo => "yo-yo",
+            Design::Donut => "donut",
+            Design::Tyre => "tyre",
         }
     }
 
     /// For people, in English.
     pub fn name(self) -> &'static str {
         match self {
-            Design::Band => "Stripe",
-            Design::Beach => "Beach ball",
-            Design::Basketball => "Basketball",
+            Design::TableTennis => "Table tennis ball",
             Design::Tennis => "Tennis ball",
+            Design::Basketball => "Basketball",
+            Design::Football => "Football",
+            Design::Eight => "Billiard ball",
+            Design::Balloon => "Balloon",
+            Design::YoYo => "Yo-yo",
             Design::Donut => "Donut",
-            Design::Eight => "Eight ball",
+            Design::Tyre => "Car tyre",
         }
     }
 }
@@ -53,9 +65,7 @@ impl Design {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
     pub design: Design,
-    /// Logical pixels.
-    pub radius: f32,
-    /// How much of its speed the ball keeps when it hits an edge.
+    /// 1 is as the design does it by nature, 0 not at all, 2 twice as much.
     pub bounce: f32,
     pub roped: bool,
     /// Logical pixels.
@@ -67,15 +77,13 @@ pub struct Settings {
 }
 
 impl Settings {
-    pub const RADIUS: RangeInclusive<f32> = 16.0..=80.0;
-    pub const BOUNCE: RangeInclusive<f32> = 0.0..=0.9;
+    pub const BOUNCE: RangeInclusive<f32> = 0.0..=2.0;
     pub const ROPE_LENGTH: RangeInclusive<f32> = 60.0..=800.0;
     pub const ROPE_STIFFNESS: RangeInclusive<f32> = 0.0..=1.0;
 
     pub const DEFAULT: Settings = Settings {
-        design: Design::Band,
-        radius: 34.0,
-        bounce: 0.5,
+        design: Design::Basketball,
+        bounce: 1.0,
         roped: true,
         rope_length: 240.0,
         rope_stiffness: 0.38,
@@ -96,8 +104,7 @@ impl Settings {
                     let known = Design::ALL.into_iter().find(|d| d.id() == v);
                     s.design = known.unwrap_or(s.design);
                 }
-                "radius" => s.radius = number(v, Self::RADIUS, s.radius),
-                "bounce" => s.bounce = number(v, Self::BOUNCE, s.bounce),
+                "bounce_factor" => s.bounce = number(v, Self::BOUNCE, s.bounce),
                 "roped" => s.roped = v.parse().unwrap_or(s.roped),
                 "rope_length" => s.rope_length = number(v, Self::ROPE_LENGTH, s.rope_length),
                 "rope_stiffness" => {
@@ -116,9 +123,8 @@ impl Settings {
 
     pub fn to_text(&self) -> String {
         format!(
-            "design = {}\nradius = {}\nbounce = {}\nroped = {}\nrope_length = {}\nrope_stiffness = {}\nrope_colour = #{:06x}\n",
+            "design = {}\nbounce_factor = {}\nroped = {}\nrope_length = {}\nrope_stiffness = {}\nrope_colour = #{:06x}\n",
             self.design.id(),
-            self.radius,
             self.bounce,
             self.roped,
             self.rope_length,
@@ -162,7 +168,6 @@ mod tests {
         for design in Design::ALL {
             let s = Settings {
                 design,
-                radius: 51.5,
                 bounce: 0.25,
                 roped: false,
                 rope_length: 333.0,
@@ -176,10 +181,9 @@ mod tests {
     #[test]
     fn nonsense_does_no_harm() {
         assert_eq!(Settings::parse(""), Settings::DEFAULT);
-        let bad =
-            "design = cube\nradius = NaN\nbounce = x\nroped = maybe\nrope_colour = #é1234\n=\nfoo";
+        let bad = "design = cube\nbounce_factor = NaN\nrope_length = x\nroped = maybe\nrope_colour = #é1234\n=\nfoo";
         assert_eq!(Settings::parse(bad), Settings::DEFAULT);
-        let wild = Settings::parse("radius = 9999\nbounce = 5\nrope_length = -3");
-        assert_eq!((wild.radius, wild.bounce, wild.rope_length), (80.0, 0.9, 60.0));
+        let wild = Settings::parse("bounce_factor = 5\nrope_length = -3");
+        assert_eq!((wild.bounce, wild.rope_length), (2.0, 60.0));
     }
 }

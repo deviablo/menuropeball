@@ -37,7 +37,6 @@ struct Window {
     /// While the controls are being set, they do not report changes.
     filling: Cell<bool>,
     designs: Vec<(Design, gtk::ToggleButton)>,
-    radius: gtk::Scale,
     bounce: gtk::Scale,
     roped: adw::SwitchRow,
     rope_length: gtk::Scale,
@@ -56,8 +55,8 @@ impl Window {
         let choice = gtk::FlowBox::builder()
             .selection_mode(gtk::SelectionMode::None)
             .homogeneous(true)
-            .min_children_per_line(3)
-            .max_children_per_line(6)
+            .min_children_per_line(5)
+            .max_children_per_line(5)
             .row_spacing(6)
             .column_spacing(6)
             .margin_top(8)
@@ -80,9 +79,9 @@ impl Window {
         let row = adw::PreferencesRow::builder().child(&choice).activatable(false).build();
         row.set_focusable(false);
         ball.add(&row);
-        let (row, radius) = slider("Size", Settings::RADIUS);
-        ball.add(&row);
         let (row, bounce) = slider("Bounce", Settings::BOUNCE);
+        // As it is by nature.
+        bounce.add_mark(1.0, gtk::PositionType::Bottom, None);
         ball.add(&row);
 
         let rope = adw::PreferencesGroup::builder().title(t("Rope")).build();
@@ -151,7 +150,6 @@ impl Window {
             settings: Cell::new(Settings::load()),
             filling: Cell::new(false),
             designs,
-            radius,
             bounce,
             roped,
             rope_length,
@@ -192,8 +190,7 @@ impl Window {
                 }
             });
         }
-        let sliders: [(&gtk::Scale, Setter); 4] = [
-            (&self.radius, |s, v| s.radius = v),
+        let sliders: [(&gtk::Scale, Setter); 3] = [
             (&self.bounce, |s, v| s.bounce = v),
             (&self.rope_length, |s, v| s.rope_length = v),
             (&self.rope_stiffness, |s, v| s.rope_stiffness = v),
@@ -224,7 +221,6 @@ impl Window {
         for (design, button) in &self.designs {
             button.set_active(*design == s.design);
         }
-        self.radius.set_value(s.radius as f64);
         self.bounce.set_value(s.bounce as f64);
         self.roped.set_active(s.roped);
         self.rope_length.set_value(s.rope_length as f64);

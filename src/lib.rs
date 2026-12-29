@@ -1,6 +1,7 @@
 //! What the ball and its settings window share.
 
 pub mod autostart;
+pub mod body;
 pub mod control;
 pub mod draw;
 pub mod physics;
