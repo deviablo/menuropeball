@@ -108,7 +108,7 @@ impl Window {
         general.add(&start);
 
         let defaults = gtk::Button::builder().label(t("Restore defaults")).hexpand(true).build();
-        let quit = gtk::Button::builder().label(t("Quit ball")).hexpand(true).build();
+        let quit = gtk::Button::builder().label(t("Quit application")).hexpand(true).build();
         let buttons = gtk::Box::builder().spacing(12).homogeneous(true).build();
         buttons.append(&defaults);
         buttons.append(&quit);

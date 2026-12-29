@@ -12,6 +12,8 @@ use std::{env, fs, io};
 pub type Handle = ksni::blocking::Handle<Tray>;
 
 pub struct Tray {
+    /// Whether the ball is there; the main program keeps this up to date.
+    pub visible: bool,
     /// The icon in one colour. Panels only adapt it to light and dark if it
     /// is a file, so it is put into the folder for temporary ones.
     symbol: Option<PathBuf>,
@@ -23,6 +25,7 @@ pub struct Tray {
 /// None if this desktop has no place for such icons.
 pub fn start(design: Design, wishes: Sender<Wish>) -> Option<Handle> {
     let tray = Tray {
+        visible: true,
         symbol: symbol().inspect_err(|e| eprintln!("My Menuropeball: no symbol ({e})")).ok(),
         icon: icon(design),
         wishes,
@@ -83,10 +86,8 @@ impl ksni::Tray for Tray {
         self.icon.clone()
     }
 
-    /// The left button. Also brings back a ball that rolled away.
-    fn activate(&mut self, _: i32, _: i32, _: Option<String>) {
-        self.wish(Wish::ShowOrHide);
-    }
+    /// The left button does nothing. Without this, panels open the menu.
+    fn activate(&mut self, _: i32, _: i32, _: Option<String>) {}
 
     /// The right button.
     fn menu(&self) -> Vec<MenuItem<Self>> {
@@ -94,6 +95,20 @@ impl ksni::Tray for Tray {
             StandardItem {
                 label: t("Settings").into(),
                 activate: Box::new(|tray: &mut Self, token| tray.wish(Wish::OpenSettings(token))),
+                ..Default::default()
+            }
+            .into(),
+            StandardItem {
+                label: t("Show ball").into(),
+                enabled: !self.visible,
+                activate: Box::new(|tray: &mut Self, _| tray.wish(Wish::Show)),
+                ..Default::default()
+            }
+            .into(),
+            StandardItem {
+                label: t("Hide ball").into(),
+                enabled: self.visible,
+                activate: Box::new(|tray: &mut Self, _| tray.wish(Wish::Hide)),
                 ..Default::default()
             }
             .into(),

@@ -61,7 +61,8 @@ const RIGHT_BUTTON: u32 = 0x111;
 /// What the panel icon and the settings window ask for.
 #[derive(Debug)]
 pub enum Wish {
-    ShowOrHide,
+    Show,
+    Hide,
     /// With the token that lets the window come to the front.
     OpenSettings(Option<String>),
     Reload,
@@ -135,7 +136,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let mut app = App {
         settings,
-        _tray: tray,
+        tray,
         painter: Painter::default(),
         registry: RegistryState::new(&globals),
         seats: SeatState::new(&globals, &qh),
@@ -222,8 +223,7 @@ impl Screen {
 
 struct App {
     settings: Settings,
-    /// The icon in the panel stays as long as this does.
-    _tray: Option<tray::Handle>,
+    tray: Option<tray::Handle>,
     painter: Painter,
     registry: RegistryState,
     seats: SeatState,
@@ -251,8 +251,9 @@ struct App {
 impl App {
     fn fulfil(&mut self, wish: Wish, qh: &QueueHandle<Self>) {
         match wish {
-            Wish::ShowOrHide if self.toy.is_some() => self.toy = None,
-            Wish::ShowOrHide => self.show(),
+            Wish::Show if self.toy.is_some() => {}
+            Wish::Show => self.show(),
+            Wish::Hide => self.toy = None,
             Wish::Reload => {
                 self.settings = Settings::load();
                 self.apply();
@@ -263,6 +264,14 @@ impl App {
             Wish::Quit => self.exit = true,
         }
         self.refresh(qh);
+        self.tell_tray();
+    }
+
+    fn tell_tray(&self) {
+        if let Some(tray) = &self.tray {
+            let visible = self.toy.is_some();
+            tray.update(|t| t.visible = visible);
+        }
     }
 
     fn show(&mut self) {
@@ -299,6 +308,7 @@ impl App {
             toy.advance((now - last).as_secs_f32());
             if toy.is_gone() {
                 self.toy = None;
+                self.tell_tray();
             }
         }
 
