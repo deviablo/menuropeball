@@ -42,7 +42,7 @@ pub fn set(enabled: bool) -> io::Result<()> {
     let path = path();
     if enabled {
         fs::create_dir_all(path.parent().unwrap())?;
-        let program = sibling("my-menuropeball")?;
+        let program = sibling("menuropeball")?;
         // A line break would start a line of its own in the entry.
         if program.to_string_lossy().contains(char::is_control) {
             return Err(io::Error::other("strange name of the program's folder"));

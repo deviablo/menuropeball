@@ -701,6 +701,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "menuropeball"
+version = "1.0.0"
+dependencies = [
+ "gtk4",
+ "ksni",
+ "libadwaita",
+ "smithay-client-toolkit",
+ "tiny-skia",
+ "wayland-protocols",
+]
+
+[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -729,18 +741,6 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "my-menuropeball"
-version = "1.0.0"
-dependencies = [
- "gtk4",
- "ksni",
- "libadwaita",
- "smithay-client-toolkit",
- "tiny-skia",
- "wayland-protocols",
 ]
 
 [[package]]

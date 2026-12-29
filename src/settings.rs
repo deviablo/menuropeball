@@ -1,5 +1,5 @@
 //! What the user can choose, kept as `name = value` lines in
-//! `~/.config/my-menuropeball/settings.conf`.
+//! `~/.config/menuropeball/settings.conf`.
 
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
@@ -156,7 +156,7 @@ pub fn config_dir() -> PathBuf {
 }
 
 fn path() -> PathBuf {
-    config_dir().join("my-menuropeball").join("settings.conf")
+    config_dir().join("menuropeball").join("settings.conf")
 }
 
 #[cfg(test)]

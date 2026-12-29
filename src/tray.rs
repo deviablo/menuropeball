@@ -26,7 +26,7 @@ pub struct Tray {
 pub fn start(design: Design, wishes: Sender<Wish>) -> Option<Handle> {
     let tray = Tray {
         visible: true,
-        symbol: symbol().inspect_err(|e| eprintln!("My Menuropeball: no symbol ({e})")).ok(),
+        symbol: symbol().inspect_err(|e| eprintln!("MenuRopeBall: no symbol ({e})")).ok(),
         icon: icon(design),
         wishes,
     };
@@ -34,7 +34,7 @@ pub fn start(design: Design, wishes: Sender<Wish>) -> Option<Handle> {
     match tray.assume_sni_available(true).spawn() {
         Ok(handle) => Some(handle),
         Err(error) => {
-            eprintln!("My Menuropeball: no icon in the panel ({error})");
+            eprintln!("MenuRopeBall: no icon in the panel ({error})");
             None
         }
     }
@@ -43,8 +43,8 @@ pub fn start(design: Design, wishes: Sender<Wish>) -> Option<Handle> {
 fn symbol() -> io::Result<PathBuf> {
     let dir = env::var_os("XDG_RUNTIME_DIR")
         .ok_or_else(|| io::Error::other("XDG_RUNTIME_DIR is not set"))?;
-    let path = PathBuf::from(dir).join("my-menuropeball-symbolic.svg");
-    fs::write(&path, include_str!("../data/my-menuropeball-symbolic.svg"))?;
+    let path = PathBuf::from(dir).join("menuropeball-symbolic.svg");
+    fs::write(&path, include_str!("../data/menuropeball-symbolic.svg"))?;
     Ok(path)
 }
 
@@ -75,7 +75,7 @@ impl ksni::Tray for Tray {
     }
 
     fn title(&self) -> String {
-        "My Menuropeball".into()
+        "MenuRopeBall".into()
     }
 
     fn icon_name(&self) -> String {

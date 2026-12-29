@@ -3,9 +3,9 @@
 # Build on the oldest system the packages should run on: they need at least its C library.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-ID=io.github.deviablo.mymenuropeball
-NAME=my-menuropeball
-URL=https://github.com/deviablo/mymenuropeball
+ID=io.github.deviablo.menuropeball
+NAME=menuropeball
+URL=https://github.com/deviablo/menuropeball
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 MACHINE=$(uname -m); case $MACHINE in x86_64) ARCH=amd64;; aarch64) ARCH=arm64;; *) echo "unknown machine $MACHINE"; exit 1;; esac
 umask 022
@@ -55,7 +55,7 @@ rpmbuild -bb --quiet --target "$MACHINE" --define "_topdir $WORK/rpm" --define "
 # ---- .deb
 DOC=$ROOT/usr/share/doc/$NAME
 mkdir -p "$DOC" "$ROOT/DEBIAN"
-{ printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\nUpstream-Name: My Menuropeball\nSource: %s\n\nFiles: *\nCopyright: 2026 Deviablo\nLicense: Expat\n' "$URL"; tail -n +5 LICENSE | sed 's/^$/./; s/^/ /'; } > "$DOC/copyright"
+{ printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\nUpstream-Name: MenuRopeBall\nSource: %s\n\nFiles: *\nCopyright: 2026 Deviablo\nLicense: Expat\n' "$URL"; tail -n +5 LICENSE | sed 's/^$/./; s/^/ /'; } > "$DOC/copyright"
 printf '%s (%s) stable; urgency=medium\n\n  * See %s/releases\n\n -- Deviablo <noreply@github.com>  %s\n' "$NAME" "$VERSION" "$URL" "$(date -R -d 2026-12-29)" | gzip -9n > "$DOC/changelog.gz"
 GLIBC=$(objdump -T "$OUT/$NAME" "$OUT/$NAME-settings" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -1)
 cat > "$ROOT/DEBIAN/control" <<CONTROL

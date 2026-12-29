@@ -1,4 +1,4 @@
-# My Menuropeball
+# MenuRopeBall
 
 A ball on a rope that hangs over your Linux desktop. Drag it, swing it, throw it, cut it off. In the app menu it is called **Ropeball**.
 
@@ -8,8 +8,8 @@ A ball on a rope that hangs over your Linux desktop. Drag it, swing it, throw it
 
 | Your system | File |
 | --- | --- |
-| Ubuntu, Pop!_OS, Debian | **[Download .deb](https://github.com/deviablo/mymenuropeball/releases/download/v1.0.0/my-menuropeball_1.0.0_amd64.deb)** |
-| Fedora, openSUSE | **[Download .rpm](https://github.com/deviablo/mymenuropeball/releases/download/v1.0.0/my-menuropeball-1.0.0-1.x86_64.rpm)** |
+| Ubuntu, Pop!_OS, Debian | **[Download .deb](https://github.com/deviablo/menuropeball/releases/download/v1.0.0/menuropeball_1.0.0_amd64.deb)** |
+| Fedora, openSUSE | **[Download .rpm](https://github.com/deviablo/menuropeball/releases/download/v1.0.0/menuropeball-1.0.0-1.x86_64.rpm)** |
 
 **Needs COSMIC, KDE Plasma, Sway or Hyprland with Wayland. It does not run on GNOME**, the usual desktop of Ubuntu and Fedora. So far it has only been tried on COSMIC.
 
@@ -53,16 +53,16 @@ Requires GTK 4.14 and libadwaita 1.5, for example Ubuntu 24.04, Debian 13, Fedor
 2. Open the file with a double click and choose “Install”. If that does not work, open a terminal and run the command for your system:
 
 ```sh
-sudo apt install ~/Downloads/my-menuropeball_1.0.0_amd64.deb        # Ubuntu, Pop!_OS, Debian
-sudo dnf install ~/Downloads/my-menuropeball-1.0.0-1.x86_64.rpm     # Fedora
-sudo zypper install --allow-unsigned-rpm ~/Downloads/my-menuropeball-1.0.0-1.x86_64.rpm  # openSUSE
+sudo apt install ~/Downloads/menuropeball_1.0.0_amd64.deb        # Ubuntu, Pop!_OS, Debian
+sudo dnf install ~/Downloads/menuropeball-1.0.0-1.x86_64.rpm     # Fedora
+sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.0.0-1.x86_64.rpm  # openSUSE
 ```
 
 3. Open “Ropeball” from the app menu.
 
-All versions are on the [releases page](https://github.com/deviablo/mymenuropeball/releases), under “Assets”.
+All versions are on the [releases page](https://github.com/deviablo/menuropeball/releases), under “Assets”.
 
-To remove it: `sudo apt remove my-menuropeball`, or the same with `dnf` or `zypper`.
+To remove it: `sudo apt remove menuropeball`, or the same with `dnf` or `zypper`.
 
 ## Limits
 
@@ -71,7 +71,7 @@ To remove it: `sudo apt remove my-menuropeball`, or the same with `dnf` or `zypp
 
 ## Privacy
 
-The app does not use the network and collects nothing. Your settings are in `~/.config/my-menuropeball/settings.conf`.
+The app does not use the network and collects nothing. Your settings are in `~/.config/menuropeball/settings.conf`.
 
 ## Building
 
@@ -79,7 +79,7 @@ The app does not use the network and collects nothing. Your settings are in `~/.
 sudo apt install rustup build-essential libgtk-4-dev libadwaita-1-dev rpm
 rustup default stable
 cargo test                  # all tests
-cargo build --release && target/release/my-menuropeball
+cargo build --release && target/release/menuropeball
 packaging/build.sh          # .deb and .rpm in dist/
 tools/install.sh            # for you only, below ~/.local; --remove takes it away again
 ```
@@ -90,4 +90,4 @@ Build before running: the settings window is a second program next to the first.
 
 By Deviablo, under the [MIT license](LICENSE): you may use, change and share it.
 
-The idea comes from the macOS app MenuRopeBall by Max Schneider. This project is written from scratch for Linux, uses none of its code or pictures and is not connected with it.
+This is not the macOS app MenuRopeBall by Max Schneider, from which the idea comes. This project is written from scratch for Linux, uses none of its code or pictures and is not connected with it or its developer.

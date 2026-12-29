@@ -26,7 +26,7 @@ fn path(ending: &str) -> io::Result<PathBuf> {
     // Only the user can get into this folder, so only the user can send words.
     let dir = env::var_os("XDG_RUNTIME_DIR")
         .ok_or_else(|| io::Error::other("XDG_RUNTIME_DIR is not set"))?;
-    Ok(PathBuf::from(dir).join(format!("my-menuropeball.{ending}")))
+    Ok(PathBuf::from(dir).join(format!("menuropeball.{ending}")))
 }
 
 /// None if a ball is running already. The lock ends with the program, however

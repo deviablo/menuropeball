@@ -72,7 +72,7 @@ pub enum Wish {
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("My Menuropeball: {error}");
+        eprintln!("MenuRopeBall: {error}");
         std::process::exit(1);
     }
 }
@@ -107,7 +107,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         });
     });
     if let Err(error) = listening {
-        eprintln!("My Menuropeball: settings will only work after a restart ({error})");
+        eprintln!("MenuRopeBall: settings will only work after a restart ({error})");
     }
     let settings = Settings::load();
     let tray = tray::start(settings.design, wishes);
@@ -162,7 +162,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 }
 
 fn open_settings(token: Option<String>, arguments: &[&str]) {
-    let started = autostart::sibling("my-menuropeball-settings").and_then(|program| {
+    let started = autostart::sibling("menuropeball-settings").and_then(|program| {
         let mut command = Command::new(program);
         command.args(arguments);
         if let Some(token) = token {
@@ -173,7 +173,7 @@ fn open_settings(token: Option<String>, arguments: &[&str]) {
     match started {
         // Someone has to take note of its end, or a zombie stays behind.
         Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
-        Err(error) => eprintln!("My Menuropeball: no settings window ({error})"),
+        Err(error) => eprintln!("MenuRopeBall: no settings window ({error})"),
     }
 }
 
@@ -275,7 +275,7 @@ impl App {
 
         // Until the first picture the ball is nowhere, so take no clicks at all.
         surface.set_input_region(Some(Region::new(&self.compositor)?.wl_region()));
-        let name = Some("my-menuropeball");
+        let name = Some("menuropeball");
         let layer = self.layer_shell.create_layer_surface(qh, surface, Layer::Top, name, None);
         layer.set_anchor(Anchor::all());
         layer.set_exclusive_zone(0); // leave the panels their place
@@ -642,7 +642,7 @@ impl SeatHandler for App {
                 theme,
             ) {
                 Ok(pointer) => self.pointer = Some(pointer),
-                Err(error) => eprintln!("My Menuropeball: no mouse ({error})"),
+                Err(error) => eprintln!("MenuRopeBall: no mouse ({error})"),
             }
         }
     }

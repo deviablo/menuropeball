@@ -2,8 +2,8 @@
 Type=Application
 Name=Ropeball Settings
 Name[de]=Ropeball-Einstellungen
-Exec=my-menuropeball-settings
-Icon=io.github.deviablo.mymenuropeball
+Exec=menuropeball-settings
+Icon=io.github.deviablo.menuropeball
 Terminal=false
 NoDisplay=true
 Categories=Game;Amusement;

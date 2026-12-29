@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.deviablo.mymenuropeball</id>
+  <id>io.github.deviablo.menuropeball</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>Ropeball</name>
@@ -19,12 +19,12 @@
       <li xml:lang="de">Braucht einen Wayland-Desktop wie COSMIC, KDE Plasma, Sway oder Hyprland, nicht GNOME</li>
     </ul>
   </description>
-  <launchable type="desktop-id">io.github.deviablo.mymenuropeball.desktop</launchable>
-  <url type="homepage">https://github.com/deviablo/mymenuropeball</url>
-  <url type="bugtracker">https://github.com/deviablo/mymenuropeball/issues</url>
+  <launchable type="desktop-id">io.github.deviablo.menuropeball.desktop</launchable>
+  <url type="homepage">https://github.com/deviablo/menuropeball</url>
+  <url type="bugtracker">https://github.com/deviablo/menuropeball/issues</url>
   <screenshots>
-    <screenshot type="default"><image>https://raw.githubusercontent.com/deviablo/mymenuropeball/main/data/screenshots/toys.png</image></screenshot>
-    <screenshot><image>https://raw.githubusercontent.com/deviablo/mymenuropeball/main/data/screenshots/settings.png</image></screenshot>
+    <screenshot type="default"><image>https://raw.githubusercontent.com/deviablo/menuropeball/main/data/screenshots/toys.png</image></screenshot>
+    <screenshot><image>https://raw.githubusercontent.com/deviablo/menuropeball/main/data/screenshots/settings.png</image></screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
   <supports><control>pointing</control></supports>

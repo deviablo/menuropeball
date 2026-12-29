@@ -1,12 +1,12 @@
 [package]
-name = "my-menuropeball"
+name = "menuropeball"
 version = "1.0.0"
 edition = "2024"
 license = "MIT"
 authors = ["Deviablo"]
 description = "A ball on a rope for your desktop, to drag and throw"
-default-run = "my-menuropeball"
-repository = "https://github.com/deviablo/mymenuropeball"
+default-run = "menuropeball"
+repository = "https://github.com/deviablo/menuropeball"
 publish = false
 
 [lib]
@@ -14,11 +14,11 @@ name = "ropeball"
 path = "src/lib.rs"
 
 [[bin]]
-name = "my-menuropeball"
+name = "menuropeball"
 path = "src/main.rs"
 
 [[bin]]
-name = "my-menuropeball-settings"
+name = "menuropeball-settings"
 path = "src/window.rs"
 
 [dependencies]

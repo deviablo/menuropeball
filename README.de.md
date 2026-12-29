@@ -1,4 +1,4 @@
-# My Menuropeball
+# MenuRopeBall
 
 Ein Ball am Seil, der über deinem Linux-Desktop hängt. Zieh ihn, schwing ihn, wirf ihn, schneide ihn ab. Im App-Menü heißt er **Ropeball**.
 
@@ -8,8 +8,8 @@ Ein Ball am Seil, der über deinem Linux-Desktop hängt. Zieh ihn, schwing ihn, 
 
 | Dein System | Datei |
 | --- | --- |
-| Ubuntu, Pop!_OS, Debian | **[.deb herunterladen](https://github.com/deviablo/mymenuropeball/releases/download/v1.0.0/my-menuropeball_1.0.0_amd64.deb)** |
-| Fedora, openSUSE | **[.rpm herunterladen](https://github.com/deviablo/mymenuropeball/releases/download/v1.0.0/my-menuropeball-1.0.0-1.x86_64.rpm)** |
+| Ubuntu, Pop!_OS, Debian | **[.deb herunterladen](https://github.com/deviablo/menuropeball/releases/download/v1.0.0/menuropeball_1.0.0_amd64.deb)** |
+| Fedora, openSUSE | **[.rpm herunterladen](https://github.com/deviablo/menuropeball/releases/download/v1.0.0/menuropeball-1.0.0-1.x86_64.rpm)** |
 
 **Benötigt COSMIC, KDE Plasma, Sway oder Hyprland mit Wayland. Unter GNOME läuft es nicht**, also nicht auf dem üblichen Desktop von Ubuntu und Fedora. Ausprobiert ist es bisher nur unter COSMIC.
 
@@ -53,16 +53,16 @@ Benötigt GTK 4.14 und libadwaita 1.5, also zum Beispiel Ubuntu 24.04, Debian 13
 2. Öffne die Datei mit einem Doppelklick und wähle „Installieren“. Klappt das nicht, öffne ein Terminal und führe den Befehl für dein System aus:
 
 ```sh
-sudo apt install ~/Downloads/my-menuropeball_1.0.0_amd64.deb        # Ubuntu, Pop!_OS, Debian
-sudo dnf install ~/Downloads/my-menuropeball-1.0.0-1.x86_64.rpm     # Fedora
-sudo zypper install --allow-unsigned-rpm ~/Downloads/my-menuropeball-1.0.0-1.x86_64.rpm  # openSUSE
+sudo apt install ~/Downloads/menuropeball_1.0.0_amd64.deb        # Ubuntu, Pop!_OS, Debian
+sudo dnf install ~/Downloads/menuropeball-1.0.0-1.x86_64.rpm     # Fedora
+sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.0.0-1.x86_64.rpm  # openSUSE
 ```
 
 3. Öffne „Ropeball“ im App-Menü.
 
-Alle Versionen findest du auf der [Release-Seite](https://github.com/deviablo/mymenuropeball/releases) unter „Assets“.
+Alle Versionen findest du auf der [Release-Seite](https://github.com/deviablo/menuropeball/releases) unter „Assets“.
 
-Zum Entfernen: `sudo apt remove my-menuropeball`, mit `dnf` oder `zypper` genauso.
+Zum Entfernen: `sudo apt remove menuropeball`, mit `dnf` oder `zypper` genauso.
 
 ## Grenzen
 
@@ -71,7 +71,7 @@ Zum Entfernen: `sudo apt remove my-menuropeball`, mit `dnf` oder `zypper` genaus
 
 ## Datenschutz
 
-Die App benutzt kein Netzwerk und sammelt nichts. Deine Einstellungen stehen in `~/.config/my-menuropeball/settings.conf`.
+Die App benutzt kein Netzwerk und sammelt nichts. Deine Einstellungen stehen in `~/.config/menuropeball/settings.conf`.
 
 ## Selbst bauen
 
@@ -81,4 +81,4 @@ Siehe [Building](README.md#building) in der englischen Fassung.
 
 Von Deviablo, unter der [MIT-Lizenz](LICENSE): Du darfst es benutzen, ändern und weitergeben.
 
-Die Idee stammt von der macOS-App MenuRopeBall von Max Schneider. Dieses Projekt ist für Linux von Grund auf neu geschrieben, verwendet weder Code noch Bilder daraus und steht in keiner Verbindung dazu.
+Dies ist nicht die macOS-App MenuRopeBall von Max Schneider, von der die Idee stammt. Dieses Projekt ist für Linux von Grund auf neu geschrieben, verwendet weder Code noch Bilder daraus und steht in keiner Verbindung zu ihr oder ihrem Entwickler.

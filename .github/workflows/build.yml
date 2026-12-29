@@ -36,6 +36,6 @@ jobs:
           name: packages
           path: dist
       - run: packaging/release-notes.sh "${GITHUB_REF_NAME#v}" > notes.md
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "My Menuropeball ${GITHUB_REF_NAME#v}" --notes-file notes.md
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "MenuRopeBall ${GITHUB_REF_NAME#v}" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

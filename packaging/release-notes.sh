@@ -2,7 +2,7 @@
 # Prints the text of a release, for the packages in dist/: release-notes.sh 1.0.0
 set -e
 cd "$(dirname "$0")/.."
-DEB=$(basename dist/my-menuropeball_"$1"_*.deb) RPM=$(basename dist/my-menuropeball-"$1"-*.rpm)
+DEB=$(basename dist/menuropeball_"$1"_*.deb) RPM=$(basename dist/menuropeball-"$1"-*.rpm)
 CHANGES=$(awk -v v="## $1" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md)
 [ -n "$CHANGES" ] || { echo "CHANGELOG.md says nothing about $1." >&2; exit 1; }
 cat <<NOTES
