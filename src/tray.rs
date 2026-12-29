@@ -6,6 +6,8 @@ use ksni::menu::{CheckmarkItem, MenuItem, StandardItem};
 use ropeball::settings::{Design, Settings};
 use ropeball::{APP_ID, draw, words::t};
 use smithay_client_toolkit::reexports::calloop::channel::Sender;
+use std::path::PathBuf;
+use std::{env, fs, io};
 
 pub type Handle = ksni::blocking::Handle<Tray>;
 
@@ -13,6 +15,10 @@ pub struct Tray {
     visible: bool,
     roped: bool,
     design: Design,
+    /// The icon in one colour. Panels only adapt it to light and dark if it
+    /// is a file, so it is put into the folder for temporary ones.
+    symbol: Option<PathBuf>,
+    /// In colour, in case there is no such file.
     icon: Vec<ksni::Icon>,
     wishes: Sender<Wish>,
 }
@@ -23,6 +29,7 @@ pub fn start(settings: Settings, wishes: Sender<Wish>) -> Option<Handle> {
         visible: true,
         roped: settings.roped,
         design: settings.design,
+        symbol: symbol().inspect_err(|e| eprintln!("My Menuropeball: no symbol ({e})")).ok(),
         icon: icon(settings.design),
         wishes,
     };
@@ -34,6 +41,14 @@ pub fn start(settings: Settings, wishes: Sender<Wish>) -> Option<Handle> {
             None
         }
     }
+}
+
+fn symbol() -> io::Result<PathBuf> {
+    let dir = env::var_os("XDG_RUNTIME_DIR")
+        .ok_or_else(|| io::Error::other("XDG_RUNTIME_DIR is not set"))?;
+    let path = PathBuf::from(dir).join("my-menuropeball-symbolic.svg");
+    fs::write(&path, include_str!("../data/my-menuropeball-symbolic.svg"))?;
+    Ok(path)
 }
 
 fn icon(design: Design) -> Vec<ksni::Icon> {
@@ -76,6 +91,10 @@ impl ksni::Tray for Tray {
 
     fn title(&self) -> String {
         "My Menuropeball".into()
+    }
+
+    fn icon_name(&self) -> String {
+        self.symbol.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {

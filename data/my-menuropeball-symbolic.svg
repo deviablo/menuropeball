@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- Panels paint it in their own colour; the class is how KDE does it. -->
+  <style type="text/css" id="current-color-scheme">.ColorScheme-Text { color: #dedede; }</style>
+  <g class="ColorScheme-Text" fill="currentColor">
+    <path d="M7.25 0h1.5v5h-1.5z"/>
+    <path d="M2.76 8.7A5.5 5.5 0 0 1 13.24 8.7Q8 10.7 2.76 8.7z"/>
+    <path d="M2.55 10.15Q8 12.3 13.45 10.15A5.5 5.5 0 0 1 2.55 10.15z"/>
+  </g>
+</svg>
