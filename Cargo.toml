@@ -1,0 +1,35 @@
+[package]
+name = "my-menuropeball"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Deviablo"]
+description = "A ball on a rope for your desktop, to drag and throw"
+default-run = "my-menuropeball"
+repository = "https://github.com/deviablo/mymenuropeball"
+publish = false
+
+[lib]
+name = "ropeball"
+path = "src/lib.rs"
+
+[[bin]]
+name = "my-menuropeball"
+path = "src/main.rs"
+
+[[bin]]
+name = "my-menuropeball-settings"
+path = "src/window.rs"
+
+[dependencies]
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+ksni = { version = "0.4", features = ["blocking"] }
+smithay-client-toolkit = { version = "0.21.1", default-features = false, features = ["calloop"] }
+tiny-skia = "0.12.0"
+wayland-protocols = { version = "0.32.13", features = ["client", "staging"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

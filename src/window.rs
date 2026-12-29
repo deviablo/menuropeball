@@ -1,0 +1,303 @@
+//! The settings window, a small program of its own: the ball does not need
+//! GTK, and most of the time nobody needs this window.
+
+use adw::prelude::*;
+use gtk::{gdk, glib};
+use ropeball::control::{self, Word};
+use ropeball::settings::{Design, Settings};
+use ropeball::{APP_ID, autostart, draw, words::t};
+use std::cell::{Cell, RefCell};
+use std::ops::RangeInclusive;
+use std::rc::Rc;
+
+fn main() -> glib::ExitCode {
+    let app = adw::Application::builder().application_id(format!("{APP_ID}.settings")).build();
+    app.connect_startup(|_| {
+        let css = gtk::CssProvider::new();
+        css.load_from_string(".design:checked { box-shadow: inset 0 0 0 2px @accent_bg_color; }");
+        if let Some(display) = gdk::Display::default() {
+            let priority = gtk::STYLE_PROVIDER_PRIORITY_APPLICATION;
+            gtk::style_context_add_provider_for_display(&display, &css, priority);
+        }
+    });
+    app.connect_activate(|app| match app.active_window() {
+        Some(window) => window.present(),
+        None => Window::open(app),
+    });
+    app.run()
+}
+
+type Setter = fn(&mut Settings, f32);
+
+struct Window {
+    settings: Cell<Settings>,
+    /// While the controls are being set, they do not report changes.
+    filling: Cell<bool>,
+    designs: Vec<(Design, gtk::ToggleButton)>,
+    radius: gtk::Scale,
+    bounce: gtk::Scale,
+    roped: adw::SwitchRow,
+    rope_length: gtk::Scale,
+    rope_stiffness: gtk::Scale,
+    rope_colour: gtk::ColorDialogButton,
+    rope_rows: Vec<adw::ActionRow>,
+    autostart: adw::SwitchRow,
+    toasts: adw::ToastOverlay,
+    /// So that a failure is only reported once.
+    failed: RefCell<Option<String>>,
+}
+
+impl Window {
+    fn open(app: &adw::Application) {
+        let ball = adw::PreferencesGroup::builder().title(t("Ball")).build();
+        let choice = gtk::FlowBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .homogeneous(true)
+            .min_children_per_line(3)
+            .max_children_per_line(6)
+            .row_spacing(6)
+            .column_spacing(6)
+            .margin_top(8)
+            .margin_bottom(8)
+            .margin_start(8)
+            .margin_end(8)
+            .build();
+        let mut designs: Vec<(Design, gtk::ToggleButton)> = Vec::new();
+        for design in Design::ALL {
+            let button = gtk::ToggleButton::builder().tooltip_text(t(design.name())).build();
+            button.update_property(&[gtk::accessible::Property::Label(t(design.name()))]);
+            button.add_css_class("flat");
+            button.add_css_class("design");
+            button.set_child(Some(&picture(design)));
+            button.set_group(designs.first().map(|(_, b)| b));
+            choice.append(&button);
+            designs.push((design, button));
+        }
+        // As a row, or the group would put it below all rows.
+        let row = adw::PreferencesRow::builder().child(&choice).activatable(false).build();
+        row.set_focusable(false);
+        ball.add(&row);
+        let (row, radius) = slider("Size", Settings::RADIUS);
+        ball.add(&row);
+        let (row, bounce) = slider("Bounce", Settings::BOUNCE);
+        ball.add(&row);
+
+        let rope = adw::PreferencesGroup::builder().title(t("Rope")).build();
+        let roped = adw::SwitchRow::builder()
+            .title(t("Attach rope"))
+            .subtitle(t("Without it the ball falls to the floor"))
+            .build();
+        rope.add(&roped);
+        let (length_row, rope_length) = slider("Length", Settings::ROPE_LENGTH);
+        let (stiffness_row, rope_stiffness) = slider("Stiffness", Settings::ROPE_STIFFNESS);
+        let dialog = gtk::ColorDialog::builder().with_alpha(false).build();
+        let rope_colour = gtk::ColorDialogButton::new(Some(dialog));
+        rope_colour.set_valign(gtk::Align::Center);
+        let colour_row = adw::ActionRow::builder().title(t("Colour")).build();
+        colour_row.add_suffix(&rope_colour);
+        colour_row.set_activatable_widget(Some(&rope_colour));
+        let rope_rows = vec![length_row, stiffness_row, colour_row];
+        for row in &rope_rows {
+            rope.add(row);
+        }
+
+        let general = adw::PreferencesGroup::builder().title(t("General")).build();
+        let start = adw::SwitchRow::builder().title(t("Start after signing in")).build();
+        general.add(&start);
+
+        let defaults = gtk::Button::builder().label(t("Restore defaults")).hexpand(true).build();
+        let quit = gtk::Button::builder().label(t("Quit ball")).hexpand(true).build();
+        let buttons = gtk::Box::builder().spacing(12).homogeneous(true).build();
+        buttons.append(&defaults);
+        buttons.append(&quit);
+        let last = adw::PreferencesGroup::new();
+        last.add(&buttons);
+
+        let page = adw::PreferencesPage::new();
+        for group in [&ball, &rope, &general, &last] {
+            page.add(group);
+        }
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&page));
+        let view = adw::ToolbarView::new();
+        view.add_top_bar(&adw::HeaderBar::new());
+        view.set_content(Some(&toasts));
+        let window = adw::ApplicationWindow::builder()
+            .application(app)
+            .title(format!("My Menuropeball – {}", t("Settings")))
+            .default_width(480)
+            .default_height(880)
+            .content(&view)
+            .build();
+
+        let this = Rc::new(Window {
+            settings: Cell::new(Settings::load()),
+            filling: Cell::new(false),
+            designs,
+            radius,
+            bounce,
+            roped,
+            rope_length,
+            rope_stiffness,
+            rope_colour,
+            rope_rows,
+            autostart: start,
+            toasts,
+            failed: RefCell::new(None),
+        });
+        this.fill();
+        this.connect();
+        let w = this.clone();
+        defaults.connect_clicked(move |_| w.replace(Settings::DEFAULT));
+        let closing = window.downgrade();
+        quit.connect_clicked(move |_| {
+            let _ = control::send(Word::Quit);
+            if let Some(window) = closing.upgrade() {
+                window.close();
+            }
+        });
+        // The rope can also be switched in the panel meanwhile.
+        window.connect_is_active_notify(move |window| {
+            if window.is_active() {
+                this.settings.set(Settings::load());
+                this.fill();
+            }
+        });
+        window.present();
+    }
+
+    fn connect(self: &Rc<Self>) {
+        for (design, button) in &self.designs {
+            let (w, design) = (self.clone(), *design);
+            button.connect_toggled(move |b| {
+                if b.is_active() {
+                    w.change(|s| s.design = design);
+                }
+            });
+        }
+        let sliders: [(&gtk::Scale, Setter); 4] = [
+            (&self.radius, |s, v| s.radius = v),
+            (&self.bounce, |s, v| s.bounce = v),
+            (&self.rope_length, |s, v| s.rope_length = v),
+            (&self.rope_stiffness, |s, v| s.rope_stiffness = v),
+        ];
+        for (scale, set) in sliders {
+            let w = self.clone();
+            scale.connect_value_changed(move |x| w.change(|s| set(s, x.value() as f32)));
+        }
+        let w = self.clone();
+        self.roped.connect_active_notify(move |row| {
+            w.change(|s| s.roped = row.is_active());
+            w.show_rope_rows();
+        });
+        let w = self.clone();
+        self.rope_colour.connect_rgba_notify(move |b| w.change(|s| s.rope_colour = hex(b.rgba())));
+        let w = self.clone();
+        self.autostart.connect_active_notify(move |row| {
+            if !w.filling.get() {
+                w.report(autostart::set(row.is_active()));
+            }
+        });
+    }
+
+    /// From the settings to the controls.
+    fn fill(&self) {
+        let s = self.settings.get();
+        self.filling.set(true);
+        for (design, button) in &self.designs {
+            button.set_active(*design == s.design);
+        }
+        self.radius.set_value(s.radius as f64);
+        self.bounce.set_value(s.bounce as f64);
+        self.roped.set_active(s.roped);
+        self.rope_length.set_value(s.rope_length as f64);
+        self.rope_stiffness.set_value(s.rope_stiffness as f64);
+        self.rope_colour.set_rgba(&rgba(s.rope_colour));
+        self.autostart.set_active(autostart::is_enabled());
+        self.show_rope_rows();
+        self.filling.set(false);
+    }
+
+    fn show_rope_rows(&self) {
+        for row in &self.rope_rows {
+            row.set_sensitive(self.roped.is_active());
+        }
+    }
+
+    /// From a control to the settings and on to the ball.
+    fn change(&self, change: impl FnOnce(&mut Settings)) {
+        if self.filling.get() {
+            return;
+        }
+        let old = self.settings.get();
+        let mut new = old;
+        change(&mut new);
+        if new != old {
+            self.settings.set(new);
+            self.report(new.save());
+            // Fails if no ball is running; it will read the file at its start.
+            let _ = control::send(Word::Reload);
+        }
+    }
+
+    fn replace(&self, settings: Settings) {
+        self.change(|s| *s = settings);
+        self.fill();
+    }
+
+    fn report(&self, result: std::io::Result<()>) {
+        let error = result.err().map(|e| e.to_string());
+        let old = self.failed.replace(error.clone());
+        if let Some(error) = error.filter(|e| Some(e) != old.as_ref()) {
+            let text = format!("{}{error}", t("Could not save: "));
+            self.toasts.add_toast(adw::Toast::builder().title(text).use_markup(false).build());
+        }
+    }
+}
+
+fn slider(title: &'static str, range: RangeInclusive<f32>) -> (adw::ActionRow, gtk::Scale) {
+    let (from, to) = (*range.start() as f64, *range.end() as f64);
+    let step = (to - from) / 50.0;
+    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, from, to, step);
+    scale.set_round_digits(3);
+    scale.set_width_request(230);
+    scale.set_valign(gtk::Align::Center);
+    scale.update_property(&[gtk::accessible::Property::Label(t(title))]);
+    let row = adw::ActionRow::builder().title(t(title)).build();
+    row.add_suffix(&scale);
+    (row, scale)
+}
+
+fn picture(design: Design) -> gtk::Image {
+    let image = gtk::Image::builder().pixel_size(48).margin_top(6).margin_bottom(6).build();
+    if let Some(p) = draw::picture(design, 128) {
+        let (width, height) = (p.width() as i32, p.height() as i32);
+        let bytes = glib::Bytes::from(p.data());
+        let format = gdk::MemoryFormat::R8g8b8a8Premultiplied;
+        let texture = gdk::MemoryTexture::new(width, height, format, &bytes, width as usize * 4);
+        image.set_paintable(Some(&texture));
+    }
+    image
+}
+
+fn rgba(colour: u32) -> gdk::RGBA {
+    let [_, r, g, b] = colour.to_be_bytes().map(|c| c as f32 / 255.0);
+    gdk::RGBA::new(r, g, b, 1.0)
+}
+
+fn hex(colour: gdk::RGBA) -> u32 {
+    let byte = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
+    u32::from_be_bytes([0, byte(colour.red()), byte(colour.green()), byte(colour.blue())])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colours_survive_the_colour_button() {
+        for colour in [0x000000, 0xffffff, 0xd9b07a, 0x123456] {
+            assert_eq!(hex(rgba(colour)), colour);
+        }
+    }
+}

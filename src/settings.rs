@@ -1,0 +1,185 @@
+//! What the user can choose, kept as `name = value` lines in
+//! `~/.config/my-menuropeball/settings.conf`.
+
+use std::ops::RangeInclusive;
+use std::path::PathBuf;
+use std::{env, fs, io};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Design {
+    Band,
+    Beach,
+    Basketball,
+    Tennis,
+    Donut,
+    Eight,
+}
+
+impl Design {
+    pub const ALL: [Design; 6] = [
+        Design::Band,
+        Design::Beach,
+        Design::Basketball,
+        Design::Tennis,
+        Design::Donut,
+        Design::Eight,
+    ];
+
+    /// For the settings file.
+    pub fn id(self) -> &'static str {
+        match self {
+            Design::Band => "band",
+            Design::Beach => "beach",
+            Design::Basketball => "basketball",
+            Design::Tennis => "tennis",
+            Design::Donut => "donut",
+            Design::Eight => "eight",
+        }
+    }
+
+    /// For people, in English.
+    pub fn name(self) -> &'static str {
+        match self {
+            Design::Band => "Stripe",
+            Design::Beach => "Beach ball",
+            Design::Basketball => "Basketball",
+            Design::Tennis => "Tennis ball",
+            Design::Donut => "Donut",
+            Design::Eight => "Eight ball",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Settings {
+    pub design: Design,
+    /// Logical pixels.
+    pub radius: f32,
+    /// How much of its speed the ball keeps when it hits an edge.
+    pub bounce: f32,
+    pub roped: bool,
+    /// Logical pixels.
+    pub rope_length: f32,
+    /// 0 is a rubber band, 1 hardly gives way.
+    pub rope_stiffness: f32,
+    /// 0xRRGGBB
+    pub rope_colour: u32,
+}
+
+impl Settings {
+    pub const RADIUS: RangeInclusive<f32> = 16.0..=80.0;
+    pub const BOUNCE: RangeInclusive<f32> = 0.0..=0.9;
+    pub const ROPE_LENGTH: RangeInclusive<f32> = 60.0..=800.0;
+    pub const ROPE_STIFFNESS: RangeInclusive<f32> = 0.0..=1.0;
+
+    pub const DEFAULT: Settings = Settings {
+        design: Design::Band,
+        radius: 34.0,
+        bounce: 0.5,
+        roped: true,
+        rope_length: 240.0,
+        rope_stiffness: 0.38,
+        rope_colour: 0xd9b07a,
+    };
+
+    /// Missing or broken lines simply mean the default.
+    pub fn parse(text: &str) -> Settings {
+        let mut s = Settings::DEFAULT;
+        let number = |v: &str, range: RangeInclusive<f32>, default: f32| match v.parse::<f32>() {
+            Ok(n) if n.is_finite() => n.clamp(*range.start(), *range.end()),
+            _ => default,
+        };
+        for (name, v) in text.lines().filter_map(|l| l.split_once('=')) {
+            let v = v.trim();
+            match name.trim() {
+                "design" => {
+                    let known = Design::ALL.into_iter().find(|d| d.id() == v);
+                    s.design = known.unwrap_or(s.design);
+                }
+                "radius" => s.radius = number(v, Self::RADIUS, s.radius),
+                "bounce" => s.bounce = number(v, Self::BOUNCE, s.bounce),
+                "roped" => s.roped = v.parse().unwrap_or(s.roped),
+                "rope_length" => s.rope_length = number(v, Self::ROPE_LENGTH, s.rope_length),
+                "rope_stiffness" => {
+                    s.rope_stiffness = number(v, Self::ROPE_STIFFNESS, s.rope_stiffness)
+                }
+                "rope_colour" => {
+                    let hex = v.strip_prefix('#').filter(|h| h.len() == 6);
+                    let colour = hex.and_then(|h| u32::from_str_radix(h, 16).ok());
+                    s.rope_colour = colour.unwrap_or(s.rope_colour);
+                }
+                _ => {}
+            }
+        }
+        s
+    }
+
+    pub fn to_text(&self) -> String {
+        format!(
+            "design = {}\nradius = {}\nbounce = {}\nroped = {}\nrope_length = {}\nrope_stiffness = {}\nrope_colour = #{:06x}\n",
+            self.design.id(),
+            self.radius,
+            self.bounce,
+            self.roped,
+            self.rope_length,
+            self.rope_stiffness,
+            self.rope_colour,
+        )
+    }
+
+    pub fn load() -> Settings {
+        Settings::parse(&fs::read_to_string(path()).unwrap_or_default())
+    }
+
+    pub fn save(&self) -> io::Result<()> {
+        let path = path();
+        fs::create_dir_all(path.parent().unwrap())?;
+        // Never leave half a file; both programs may write.
+        let new = path.with_extension(format!("{}.new", std::process::id()));
+        fs::write(&new, self.to_text())?;
+        fs::rename(new, path)
+    }
+}
+
+/// `~/.config`, or what the desktop uses in its place.
+pub fn config_dir() -> PathBuf {
+    env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".config"))
+}
+
+fn path() -> PathBuf {
+    config_dir().join("my-menuropeball").join("settings.conf")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn survives_saving_and_loading() {
+        for design in Design::ALL {
+            let s = Settings {
+                design,
+                radius: 51.5,
+                bounce: 0.25,
+                roped: false,
+                rope_length: 333.0,
+                rope_stiffness: 0.75,
+                rope_colour: 0x00ff7f,
+            };
+            assert_eq!(Settings::parse(&s.to_text()), s);
+        }
+    }
+
+    #[test]
+    fn nonsense_does_no_harm() {
+        assert_eq!(Settings::parse(""), Settings::DEFAULT);
+        let bad =
+            "design = cube\nradius = NaN\nbounce = x\nroped = maybe\nrope_colour = #é1234\n=\nfoo";
+        assert_eq!(Settings::parse(bad), Settings::DEFAULT);
+        let wild = Settings::parse("radius = 9999\nbounce = 5\nrope_length = -3");
+        assert_eq!((wild.radius, wild.bounce, wild.rope_length), (80.0, 0.9, 60.0));
+    }
+}

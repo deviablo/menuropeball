@@ -1,0 +1,10 @@
+//! What the ball and its settings window share.
+
+pub mod autostart;
+pub mod control;
+pub mod draw;
+pub mod physics;
+pub mod settings;
+pub mod words;
+
+pub const APP_ID: &str = "io.github.deviablo.mymenuropeball";

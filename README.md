@@ -1,0 +1,32 @@
+# My Menuropeball
+
+A ball on a rope that hangs over your Linux desktop. Drag it, swing it, throw it, cut it off.
+
+**Work in progress.** One screen only, no packages yet. In English and German.
+
+## Using it
+
+- **Left mouse button:** hold the ball, drag it and let go to throw it.
+- **Right mouse button on the ball:** cuts the rope. The ball drops and rolls out of the screen.
+- **Icon in the panel:** a click opens the menu: settings, show or hide the ball (also brings back one that rolled away), cut or attach the rope, quit.
+- **Settings:** six designs, size, bounce, length, stiffness and colour of the rope, with or without a rope, start after signing in. Everything takes effect at once.
+
+Clicks next to the ball go to the windows below. Without a panel for icons, start the program again: that brings the ball back or opens the settings.
+
+## Building
+
+Requires Rust, a C compiler, GTK 4.14 and libadwaita 1.5 with their development files. Runs on Wayland desktops with layer shell, such as COSMIC, KDE Plasma, Sway and Hyprland, but not GNOME. So far only tried on COSMIC.
+
+```sh
+cargo build --release
+target/release/my-menuropeball
+cargo test
+```
+
+Build before running: the settings window is a second program next to the first.
+
+## About
+
+By Deviablo, <https://github.com/deviablo/mymenuropeball>. MIT license, see [LICENSE](LICENSE).
+
+The idea comes from the macOS app MenuRopeBall by Max Schneider. This project is written from scratch for Linux, uses none of its code or pictures and is not connected with it.

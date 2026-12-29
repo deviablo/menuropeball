@@ -1,0 +1,423 @@
+//! Paints the toy. Wayland wants the bytes as BGRA and tiny-skia writes RGBA,
+//! so every colour is made with red and blue swapped, see `rgb`.
+
+use crate::physics::{Toy, Vec2, vec2};
+use crate::settings::Design;
+use std::f32::consts::TAU;
+use tiny_skia::{
+    Color, FillRule, FilterQuality, GradientStop, LineCap, LineJoin, Mask, Paint, Path,
+    PathBuilder, Pixmap, PixmapMut, PixmapPaint, Point, RadialGradient, Shader, SpreadMode, Stroke,
+    Transform,
+};
+
+/// Everything around the ball, as parts of its radius.
+const SHADOW: f32 = 1.3;
+const SHADOW_DROP: f32 = 0.18;
+const DONUT_HOLE: f32 = 0.3;
+
+fn rgb(hex: u32, alpha: u8) -> Color {
+    let [_, r, g, b] = hex.to_be_bytes();
+    Color::from_rgba8(b, g, r, alpha)
+}
+
+/// An area of the buffer in its own pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Area {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+/// Everything `paint` may touch, cut to the buffer.
+pub fn area(toy: &Toy, scale: f32, width: i32, height: i32) -> Area {
+    let r = toy.radius();
+    let around = |p: Vec2, r: f32| (p.x - r, p.y - r, p.x + r, p.y + r);
+    let (x0, y0, x1, y1) =
+        [around(toy.ball(), r + 1.0), around(toy.ring(), 9.0), around(shadow(toy), r * SHADOW)]
+            .into_iter()
+            .chain(toy.rope().map(|p| around(p, 5.0)))
+            .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
+            .unwrap();
+    let left = ((x0 * scale).floor() as i32 - 1).clamp(0, width);
+    let top = ((y0 * scale).floor() as i32 - 1).clamp(0, height);
+    let right = ((x1 * scale).ceil() as i32 + 1).clamp(left, width);
+    let bottom = ((y1 * scale).ceil() as i32 + 1).clamp(top, height);
+    Area { x: left, y: top, width: right - left, height: bottom - top }
+}
+
+fn shadow(toy: &Toy) -> Vec2 {
+    toy.ball() + vec2(0.0, toy.radius() * SHADOW_DROP)
+}
+
+pub fn clear(canvas: &mut [u8], stride: i32, area: Area) {
+    for y in area.y..area.y + area.height {
+        let start = (y * stride + area.x * 4) as usize;
+        canvas[start..start + area.width as usize * 4].fill(0);
+    }
+}
+
+/// Keeps the pattern of the ball, so that it is only drawn once and then turned.
+#[derive(Default)]
+pub struct Painter {
+    pattern: Option<(Design, f32, Pixmap)>,
+}
+
+impl Painter {
+    pub fn paint(&mut self, pixmap: &mut PixmapMut, toy: &Toy, scale: f32) {
+        let ts = Transform::from_scale(scale, scale);
+        let r = toy.radius();
+
+        let c = shadow(toy);
+        let stops = vec![
+            GradientStop::new(0.6, rgb(0x000000, 80)),
+            GradientStop::new(1.0, rgb(0x000000, 0)),
+        ];
+        fill(pixmap, ts, circle(c, r * SHADOW), gradient(c, r * SHADOW, stops));
+
+        if let Some(path) = rope_path(toy) {
+            let colour = toy.settings().rope_colour;
+            line(pixmap, ts, &path, 5.0, rgb(darker(colour), 255));
+            line(pixmap, ts, &path, 2.6, rgb(colour, 255));
+        }
+
+        self.ball(pixmap, toy.settings().design, toy.ball() * scale, r * scale, toy.angle());
+
+        if toy.settings().roped {
+            let ring = circle(toy.ring(), 5.0);
+            if let Some(ring) = ring {
+                line(pixmap, ts, &ring, 4.0, rgb(0x6b4a12, 255));
+                line(pixmap, ts, &ring, 2.2, rgb(0xf2c14e, 255));
+            }
+        }
+    }
+
+    /// In pixels of the buffer.
+    fn ball(&mut self, pixmap: &mut PixmapMut, design: Design, at: Vec2, radius: f32, angle: f32) {
+        if !matches!(&self.pattern, Some((d, r, _)) if *d == design && *r == radius) {
+            self.pattern = pattern(design, radius).map(|p| (design, radius, p));
+        }
+        let Some((_, _, pattern)) = &self.pattern else { return };
+        let middle = pattern.width() as f32 / 2.0;
+        let turned = Transform::from_translate(at.x, at.y)
+            .pre_rotate(angle.to_degrees())
+            .pre_translate(-middle, -middle);
+        let paint = PixmapPaint { quality: FilterQuality::Bilinear, ..PixmapPaint::default() };
+        pixmap.draw_pixmap(0, 0, pattern.as_ref(), &paint, turned, None);
+
+        // Light always comes from the upper left, however the ball is turned.
+        let light = at + vec2(-0.35, -0.4) * radius;
+        let stops = vec![
+            GradientStop::new(0.0, rgb(0xffffff, 120)),
+            GradientStop::new(0.35, rgb(0xffffff, 0)),
+            GradientStop::new(0.6, rgb(0x3a0a1e, 0)),
+            GradientStop::new(1.0, rgb(0x3a0a1e, 140)),
+        ];
+        let shape = outline(design, at, radius);
+        fill(pixmap, Transform::identity(), shape, gradient(light, radius * 1.6, stops));
+    }
+}
+
+/// A picture of a ball in usual RGBA, for buttons and the panel.
+pub fn picture(design: Design, size: u32) -> Option<Pixmap> {
+    let mut pixmap = Pixmap::new(size, size)?;
+    let half = size as f32 / 2.0;
+    Painter::default().ball(&mut pixmap.as_mut(), design, vec2(half, half), half - 1.0, 0.0);
+    for p in pixmap.data_mut().as_chunks_mut::<4>().0 {
+        p.swap(0, 2);
+    }
+    Some(pixmap)
+}
+
+/// The ball at rest without light and shade, in the middle of a small picture.
+fn pattern(design: Design, radius: f32) -> Option<Pixmap> {
+    let size = (radius * 2.0).ceil() as u32 + 4;
+    let middle = size as f32 / 2.0;
+    let mut pixmap = Pixmap::new(size, size)?;
+    let mut mask = Mask::new(size, size)?;
+    let shape = outline(design, vec2(middle, middle), radius)?;
+    mask.fill_path(&shape, FillRule::EvenOdd, true, Transform::identity());
+    let mut art = Art {
+        pixmap,
+        mask,
+        // The drawings are made for a radius of 100.
+        ts: Transform::from_translate(middle, middle).pre_scale(radius / 100.0, radius / 100.0),
+    };
+    match design {
+        Design::Band => {
+            art.all(0xff6a4d);
+            art.path(0xfff3dc, 0.0, band(100.0));
+        }
+        Design::Beach => {
+            let pole = vec2(-12.0, -22.0);
+            for (i, colour) in
+                [0xe8413c, 0xfdfaf2, 0x2f7fd6, 0xfdfaf2, 0xf7c52d, 0xfdfaf2].into_iter().enumerate()
+            {
+                let far = |i: usize| {
+                    let a = i as f32 / 6.0 * TAU + 0.3;
+                    pole + vec2(a.cos(), a.sin()) * 300.0
+                };
+                art.polygon(colour, &[pole, far(i), far(i + 1)]);
+            }
+            art.path(0xfdfaf2, 0.0, circle(pole, 14.0));
+        }
+        Design::Basketball => {
+            art.all(0xe9822f);
+            let dark = 0x3b2417;
+            art.path(dark, 6.0, straight(vec2(0.0, -110.0), vec2(0.0, 110.0)));
+            art.path(dark, 6.0, straight(vec2(-110.0, 0.0), vec2(110.0, 0.0)));
+            art.path(dark, 6.0, circle(vec2(-128.0, 0.0), 88.0));
+            art.path(dark, 6.0, circle(vec2(128.0, 0.0), 88.0));
+        }
+        Design::Tennis => {
+            art.all(0xcfe53c);
+            art.path(0xfbfdf0, 10.0, circle(vec2(-118.0, 0.0), 82.0));
+            art.path(0xfbfdf0, 10.0, circle(vec2(118.0, 0.0), 82.0));
+        }
+        Design::Donut => {
+            art.all(0xd99a52);
+            let mut glaze = PathBuilder::new();
+            for i in 0..=72 {
+                let a = i as f32 / 72.0 * TAU;
+                let r = 84.0 + 5.0 * (a * 7.0).sin() + 3.0 * (a * 4.0 + 1.0).sin();
+                let (x, y) = (r * a.cos(), r * a.sin());
+                if i == 0 { glaze.move_to(x, y) } else { glaze.line_to(x, y) }
+            }
+            glaze.close();
+            art.path(0xf48fb7, 0.0, glaze.finish());
+            art.path(0xd99a52, 6.0, circle(vec2(0.0, 0.0), DONUT_HOLE * 100.0 + 2.0));
+            for i in 0..22 {
+                // The golden angle spreads the sprinkles without a visible order.
+                let a = i as f32 * 2.399_963;
+                let r = 44.0 + 32.0 * ((i * 7 % 11) as f32 / 10.0);
+                let at = vec2(r * a.cos(), r * a.sin());
+                let to = vec2((a * 3.0).cos(), (a * 3.0).sin()) * 5.0;
+                let colour = [0xffffff, 0x5bc8f2, 0xffe066, 0x8a5bd6][i % 4];
+                art.path(colour, 5.0, straight(at - to, at + to));
+            }
+        }
+        Design::Eight => {
+            art.all(0x3d3d4b);
+            art.path(0xfaf7ee, 0.0, circle(vec2(0.0, 0.0), 46.0));
+            art.path(0x23232b, 8.0, circle(vec2(0.0, -12.5), 11.0));
+            art.path(0x23232b, 8.0, circle(vec2(0.0, 12.5), 14.0));
+        }
+    }
+    pixmap = art.pixmap;
+    Some(pixmap)
+}
+
+struct Art {
+    pixmap: Pixmap,
+    mask: Mask,
+    ts: Transform,
+}
+
+impl Art {
+    fn all(&mut self, colour: u32) {
+        self.path(colour, 0.0, circle(vec2(0.0, 0.0), 150.0));
+    }
+
+    /// Filled if `width` is 0, else only its line.
+    fn path(&mut self, colour: u32, width: f32, path: Option<Path>) {
+        let Some(path) = path else { return };
+        let paint = paint(Shader::SolidColor(rgb(colour, 255)));
+        let mask = Some(&self.mask);
+        if width == 0.0 {
+            self.pixmap.fill_path(&path, &paint, FillRule::Winding, self.ts, mask);
+        } else {
+            self.pixmap.stroke_path(&path, &paint, &round(width), self.ts, mask);
+        }
+    }
+
+    fn polygon(&mut self, colour: u32, points: &[Vec2]) {
+        let mut path = PathBuilder::new();
+        path.move_to(points[0].x, points[0].y);
+        for p in &points[1..] {
+            path.line_to(p.x, p.y);
+        }
+        path.close();
+        let path = path.finish();
+        self.path(colour, 1.0, path.clone()); // no gaps between neighbours
+        self.path(colour, 0.0, path);
+    }
+}
+
+/// The edge of the ball; with `EvenOdd` the donut gets its hole.
+fn outline(design: Design, at: Vec2, radius: f32) -> Option<Path> {
+    let mut path = PathBuilder::new();
+    path.push_circle(at.x, at.y, radius);
+    if design == Design::Donut {
+        path.push_circle(at.x, at.y, radius * DONUT_HOLE);
+    }
+    path.finish()
+}
+
+fn darker(colour: u32) -> u32 {
+    let [_, r, g, b] = colour.to_be_bytes().map(|c| (c as f32 * 0.42) as u8);
+    u32::from_be_bytes([0, r, g, b])
+}
+
+fn paint(shader: Shader<'_>) -> Paint<'_> {
+    Paint { shader, anti_alias: true, ..Paint::default() }
+}
+
+fn round(width: f32) -> Stroke {
+    Stroke { width, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Stroke::default() }
+}
+
+fn gradient(centre: Vec2, radius: f32, stops: Vec<GradientStop>) -> Shader<'static> {
+    let c = Point::from_xy(centre.x, centre.y);
+    RadialGradient::new(c, 0.0, c, radius, stops, SpreadMode::Pad, Transform::identity())
+        .unwrap_or(Shader::SolidColor(Color::TRANSPARENT))
+}
+
+fn circle(centre: Vec2, radius: f32) -> Option<Path> {
+    PathBuilder::from_circle(centre.x, centre.y, radius)
+}
+
+fn straight(a: Vec2, b: Vec2) -> Option<Path> {
+    let mut path = PathBuilder::new();
+    path.move_to(a.x, a.y);
+    path.line_to(b.x, b.y);
+    path.finish()
+}
+
+fn fill(pixmap: &mut PixmapMut, ts: Transform, path: Option<Path>, shader: Shader) {
+    if let Some(path) = path {
+        pixmap.fill_path(&path, &paint(shader), FillRule::EvenOdd, ts, None);
+    }
+}
+
+fn line(pixmap: &mut PixmapMut, ts: Transform, path: &Path, width: f32, c: Color) {
+    pixmap.stroke_path(path, &paint(Shader::SolidColor(c)), &round(width), ts, None);
+}
+
+/// A smooth curve through the middles between the rope's points.
+fn rope_path(toy: &Toy) -> Option<Path> {
+    let points: Vec<Vec2> = toy.rope().collect();
+    let (first, last) = (points.first()?, points.last()?);
+    if (*last - *first).length() < 0.5 {
+        return None;
+    }
+    let mut path = PathBuilder::new();
+    path.move_to(first.x, first.y);
+    for pair in points[1..].windows(2) {
+        let middle = (pair[0] + pair[1]) * 0.5;
+        path.quad_to(pair[0].x, pair[0].y, middle.x, middle.y);
+    }
+    path.line_to(last.x, last.y);
+    path.finish()
+}
+
+/// The light band around the ball, for a ball at 0, 0 with its ring on top.
+fn band(radius: f32) -> Option<Path> {
+    const TOP: f32 = -0.42; // angle on the rim, 0 is the middle
+    const BOTTOM: f32 = 0.18;
+    const BULGE: f32 = 0.5; // how far the band curves towards the viewer
+    let rim = |a: f32| (1.1 * radius * a.cos(), radius * a.sin());
+    let mut path = PathBuilder::new();
+    let (x, y) = rim(TOP);
+    path.move_to(-x, y);
+    path.quad_to(0.0, y + BULGE * radius, x, y);
+    let (x, y) = rim(BOTTOM);
+    path.line_to(x, y);
+    path.quad_to(0.0, y + BULGE * radius, -x, y);
+    path.close();
+    path.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::Settings;
+
+    /// Pixels outside `area` would stay behind on the screen as smears.
+    #[test]
+    fn paints_only_inside_its_area_and_clears_all_of_it() {
+        let (w, h) = (1050, 875);
+        for (scale, radius, design) in [
+            (1.0, 80.0, Design::Beach),
+            (1.75, 34.0, Design::Band),
+            (1.75, 16.0, Design::Donut),
+            (2.0, 50.0, Design::Eight),
+        ] {
+            let set = Settings { radius, design, ..Settings::DEFAULT };
+            let mut toy = Toy::new(w as f32 / scale, h as f32 / scale, set);
+            let mut painter = Painter::default();
+            for frame in 0..240 {
+                toy.advance(1.0 / 60.0);
+                if frame == 60 {
+                    toy.grab(toy.ball(), 1.0);
+                    toy.drag_to(vec2(60.0, 80.0), 1.01);
+                    toy.let_go(1.02);
+                }
+                if frame == 120 {
+                    toy.cut();
+                }
+                if frame % 7 != 0 {
+                    continue;
+                }
+                let mut pixmap = Pixmap::new(w, h).unwrap();
+                painter.paint(&mut pixmap.as_mut(), &toy, scale);
+                let area = area(&toy, scale, w as i32, h as i32);
+                clear(pixmap.data_mut(), w as i32 * 4, area);
+                assert!(pixmap.data().iter().all(|b| *b == 0), "frame {frame}, scale {scale}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_design_has_its_own_picture() {
+        let all: Vec<_> = Design::ALL.iter().map(|d| picture(*d, 64).unwrap()).collect();
+        for (i, a) in all.iter().enumerate() {
+            assert!(all[..i].iter().all(|b| a.data() != b.data()));
+        }
+        // Red stays red: the stripe ball is coral, not blue.
+        let p = all[0].pixel(32, 58).unwrap();
+        assert!(p.red() > p.blue());
+    }
+
+    /// Writes pictures to look at: PREVIEW_DIR=/some/folder cargo test preview -- --ignored
+    #[test]
+    #[ignore]
+    fn preview() {
+        let dir = std::env::var("PREVIEW_DIR").unwrap();
+        let mut sheet = Pixmap::new(6 * 220, 220).unwrap();
+        sheet.fill(Color::from_rgba8(110, 130, 150, 255));
+        let plain = PixmapPaint::default();
+        for (i, design) in Design::ALL.into_iter().enumerate() {
+            let x = i as i32 * 220;
+            let ts = Transform::identity();
+            let big = picture(design, 150).unwrap();
+            sheet.draw_pixmap(x + 10, 10, big.as_ref(), &plain, ts, None);
+            let small = picture(design, 24).unwrap();
+            sheet.draw_pixmap(x + 80, 180, small.as_ref(), &plain, ts, None);
+        }
+        sheet.save_png(format!("{dir}/designs.png")).unwrap();
+
+        let set = Settings { design: Design::Beach, rope_colour: 0x4aa3df, ..Settings::DEFAULT };
+        let mut toy = Toy::new(500.0, 420.0, set);
+        for _ in 0..1800 {
+            toy.advance(1.0 / 60.0);
+        }
+        toy.cut();
+        let mut painter = Painter::default();
+        let mut film = Pixmap::new(6 * 250, 4 * 210).unwrap();
+        film.fill(Color::from_rgba8(150, 130, 110, 255));
+        for i in 0..24 {
+            for _ in 0..5 {
+                toy.advance(1.0 / 60.0);
+            }
+            let mut cell = Pixmap::new(248, 208).unwrap();
+            cell.fill(Color::from_rgba8(170, 150, 130, 255));
+            painter.paint(&mut cell.as_mut(), &toy, 0.5);
+            let ts = Transform::identity();
+            film.draw_pixmap(i % 6 * 250, i / 6 * 210, cell.as_ref(), &plain, ts, None);
+        }
+        for p in film.data_mut().as_chunks_mut::<4>().0 {
+            p.swap(0, 2);
+        }
+        film.save_png(format!("{dir}/film-cut.png")).unwrap();
+    }
+}
