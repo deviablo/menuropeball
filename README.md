@@ -8,10 +8,10 @@ A ball on a rope that hangs over your Linux desktop. Drag it, swing it, throw it
 
 | Your system | File |
 | --- | --- |
-| Ubuntu, Pop!_OS, Debian | **[Download .deb](https://github.com/deviablo/menuropeball/releases/download/v1.0.0/menuropeball_1.0.0_amd64.deb)** |
-| Fedora, openSUSE | **[Download .rpm](https://github.com/deviablo/menuropeball/releases/download/v1.0.0/menuropeball-1.0.0-1.x86_64.rpm)** |
+| Ubuntu, Pop!_OS, Debian | **[Download .deb](https://github.com/deviablo/menuropeball/releases/download/v1.1.0/menuropeball_1.1.0_amd64.deb)** |
+| Fedora, openSUSE | **[Download .rpm](https://github.com/deviablo/menuropeball/releases/download/v1.1.0/menuropeball-1.1.0-1.x86_64.rpm)** |
 
-**Needs COSMIC, KDE Plasma, Sway or Hyprland with Wayland. It does not run on GNOME**, the usual desktop of Ubuntu and Fedora. So far it has only been tried on COSMIC.
+Runs on COSMIC, GNOME, KDE Plasma, Sway and Hyprland, and on X11 desktops with transparent windows, such as Cinnamon and Xfce. Tried on COSMIC and with the window manager of GNOME 50; reports from other desktops are [welcome](https://github.com/deviablo/menuropeball/issues).
 
 Not sure how to go on? See [Installing](#installing).
 
@@ -53,9 +53,9 @@ Requires GTK 4.14 and libadwaita 1.5, for example Ubuntu 24.04, Debian 13, Fedor
 2. Open the file with a double click and choose “Install”. If that does not work, open a terminal and run the command for your system:
 
 ```sh
-sudo apt install ~/Downloads/menuropeball_1.0.0_amd64.deb        # Ubuntu, Pop!_OS, Debian
-sudo dnf install ~/Downloads/menuropeball-1.0.0-1.x86_64.rpm     # Fedora
-sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.0.0-1.x86_64.rpm  # openSUSE
+sudo apt install ~/Downloads/menuropeball_1.1.0_amd64.deb        # Ubuntu, Pop!_OS, Debian
+sudo dnf install ~/Downloads/menuropeball-1.1.0-1.x86_64.rpm     # Fedora
+sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.1.0-1.x86_64.rpm  # openSUSE
 ```
 
 3. Open “Ropeball” from the app menu.
@@ -67,6 +67,8 @@ To remove it: `sudo apt remove menuropeball`, or the same with `dnf` or `zypper`
 ## Limits
 
 - The ball stays on one screen.
+- On GNOME and X11 it also stays above full-screen windows; hide it with the icon in the panel, or quit it, to watch a film. With scales such as 150 % it can look a little blurred.
+- GNOME shows the icon in the panel only with the extension [AppIndicator Support](https://extensions.gnome.org/extension/615/appindicator-support/). Ubuntu has it built in, Fedora does not. Without it, start Ropeball again to open the settings; there you can also quit it.
 - Touchscreens are not supported.
 
 ## Privacy

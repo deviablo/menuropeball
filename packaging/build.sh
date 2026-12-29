@@ -36,7 +36,7 @@ Requires: (libadwaita >= 1.5 or libadwaita-1-0 >= 1.5)
 %description
 A ball on a rope hangs over your desktop. Drag it, swing it, throw it or cut
 it off. Nine toys from table tennis ball to car tyre, each with its own size
-and physics. Needs a Wayland desktop with layer shell, so not GNOME.
+and physics. Runs on COSMIC, GNOME, KDE Plasma, Sway, Hyprland and X11.
 %install
 cp -a $ROOT/. %{buildroot}
 install -Dm644 $PWD/LICENSE %{buildroot}/usr/share/licenses/$NAME/LICENSE
@@ -71,7 +71,7 @@ Homepage: $URL
 Description: Ball on a rope for your desktop
  A ball on a rope hangs over your desktop. Drag it, swing it, throw it or cut
  it off. Nine toys from table tennis ball to car tyre, each with its own size
- and physics. Needs a Wayland desktop with layer shell, so not GNOME.
+ and physics. Runs on COSMIC, GNOME, KDE Plasma, Sway, Hyprland and X11.
 CONTROL
 (cd "$ROOT" && find usr -type f -print0 | sort -z | xargs -0 md5sum > DEBIAN/md5sums)
 dpkg-deb --root-owner-group -Zxz --build "$ROOT" "dist/${NAME}_${VERSION}_$ARCH.deb" >/dev/null

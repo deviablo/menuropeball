@@ -15,8 +15,8 @@
       <li xml:lang="de">Neun Gegenstände vom Tischtennisball bis zum Autoreifen, jeder mit eigener Größe und Physik</li>
       <li>Clicks next to the ball go to the windows below</li>
       <li xml:lang="de">Klicks neben den Ball gehen an die Fenster darunter</li>
-      <li>Needs a Wayland desktop such as COSMIC, KDE Plasma, Sway or Hyprland, not GNOME</li>
-      <li xml:lang="de">Braucht einen Wayland-Desktop wie COSMIC, KDE Plasma, Sway oder Hyprland, nicht GNOME</li>
+      <li>Runs on COSMIC, GNOME, KDE Plasma, Sway, Hyprland and X11 desktops</li>
+      <li xml:lang="de">Läuft unter COSMIC, GNOME, KDE Plasma, Sway, Hyprland und auf X11-Desktops</li>
     </ul>
   </description>
   <launchable type="desktop-id">io.github.deviablo.menuropeball.desktop</launchable>
@@ -29,6 +29,7 @@
   <content_rating type="oars-1.1"/>
   <supports><control>pointing</control></supports>
   <releases>
+    <release version="1.1.0" date="2026-12-29"/>
     <release version="1.0.0" date="2026-12-29"/>
   </releases>
 </component>

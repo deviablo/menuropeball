@@ -19,7 +19,7 @@ sudo dnf install ./$RPM                          # Fedora 40 or later
 sudo zypper install --allow-unsigned-rpm ./$RPM  # openSUSE
 \`\`\`
 
-Needs COSMIC, KDE Plasma, Sway or Hyprland with Wayland. It does not run on GNOME.
+Runs on COSMIC, GNOME, KDE Plasma, Sway and Hyprland, and on X11 desktops with transparent windows.
 
 Afterwards you find **Ropeball** in the app menu. For 64-bit PCs (x86_64). The packages are not signed.
 

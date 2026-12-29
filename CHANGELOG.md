@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- Runs on GNOME, the usual desktop of Ubuntu and Fedora, and on X11 desktops such as Cinnamon and Xfce
+
 ## 1.0.0
 
 First release.
