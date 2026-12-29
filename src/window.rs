@@ -11,7 +11,7 @@ use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id(APP_ID).build();
+    let app = adw::Application::builder().application_id(format!("{APP_ID}-settings")).build();
     app.connect_startup(|_| {
         let css = gtk::CssProvider::new();
         css.load_from_string(".design:checked { box-shadow: inset 0 0 0 2px @accent_bg_color; }");

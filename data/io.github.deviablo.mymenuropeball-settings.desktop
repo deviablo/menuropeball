@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ropeball Settings
+Name[de]=Ropeball-Einstellungen
+Exec=my-menuropeball-settings
+Icon=io.github.deviablo.mymenuropeball
+Terminal=false
+NoDisplay=true
+Categories=Game;Amusement;

@@ -1,10 +1,13 @@
 //! The ball and its rope. Knows nothing about Wayland or drawing.
 //! Lengths are logical pixels, times are seconds, y points down.
 
+mod yoyo;
+
 use crate::body::Body;
 use crate::settings::Settings;
 use std::collections::VecDeque;
 use std::ops::{Add, Mul, Sub};
+use yoyo::Spool;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vec2 {
@@ -58,10 +61,6 @@ const WALL_GRIP: f32 = 0.98;
 const MAX_SPEED: f32 = 2800.0;
 /// A slower ball stays on the floor and rolls.
 const SMALL_HOP: f32 = 60.0;
-/// The string of a yo-yo: how much of the gravity turns it, and how much of
-/// its speed is left when it comes to the end and climbs up again.
-const REEL_GRAVITY: f32 = 0.28;
-const REEL_RETURN: f32 = 0.8;
 /// When the rest of a rope that was cut is pulled up.
 const ROPE_HANGS: f32 = 0.5;
 const ROPE_LEAVES: f32 = 0.7;
@@ -88,16 +87,14 @@ struct RopePoint {
 struct Drag {
     /// From the mouse to the middle of the ball.
     offset: Vec2,
+    start: (f64, Vec2),
     samples: VecDeque<(f64, Vec2)>,
 }
 
 pub struct Toy {
     set: Settings,
     body: Body,
-    /// From the anchor to the middle of the toy when the rope is just taut.
-    /// Only on the string of a yo-yo this changes by itself.
-    reach: f32,
-    reach_speed: f32,
+    spool: Spool,
     size: Vec2,
     anchor: Vec2,
     pos: Vec2,
@@ -131,8 +128,7 @@ impl Toy {
         Toy {
             set,
             body,
-            reach: if body.reel { body.radius } else { set.rope_length + body.radius },
-            reach_speed: 0.0,
+            spool: Spool::new(body.radius),
             size: vec2(width, height),
             anchor,
             pos,
@@ -166,10 +162,6 @@ impl Toy {
         }
         let old = std::mem::replace(&mut self.set, set);
         self.body = set.design.body();
-        let full = self.full_reach();
-        if !self.body.reel || self.reach > full || old.design != set.design {
-            (self.reach, self.reach_speed) = (full, 0.0);
-        }
         self.pos = self.inside(self.pos);
         if !set.roped {
             self.rope.clear();
@@ -211,13 +203,14 @@ impl Toy {
         self.body.radius
     }
 
+    /// From the anchor to the middle of the toy when the rope is just taut.
     fn full_reach(&self) -> f32 {
         self.set.rope_length + self.body.radius
     }
 
     /// Of the rope between the anchor and the ring.
     fn free_rope(&self) -> f32 {
-        if self.body.reel { self.reach } else { self.set.rope_length }
+        if self.body.reel { self.spool.out } else { self.set.rope_length }
     }
 
     /// Pull of the stretched rope per pixel; it hangs GRAVITY / this longer.
@@ -270,8 +263,11 @@ impl Toy {
         if self.leaving.is_some() || (mouse - self.pos).length() > self.body.radius {
             return false;
         }
-        self.drag =
-            Some(Drag { offset: self.pos - mouse, samples: VecDeque::from([(now, mouse)]) });
+        self.drag = Some(Drag {
+            offset: self.pos - mouse,
+            start: (now, mouse),
+            samples: VecDeque::from([(now, mouse)]),
+        });
         self.vel = Vec2::default();
         self.wake();
         true
@@ -286,6 +282,9 @@ impl Toy {
         }
         let target = mouse + drag.offset;
         self.pos = self.inside(target);
+        if self.is_yo_yo() {
+            self.pos = self.within_string(self.pos);
+        }
         self.wake();
     }
 
@@ -300,11 +299,8 @@ impl Toy {
             let time = (now - start).max(0.008) as f32;
             ((last.1 - first.1) * (1.0 / time)).limited(MAX_SPEED)
         };
-        if self.body.reel {
-            // Thrown down, a yo-yo runs down its string with that speed.
-            let away = self.pos - self.anchor;
-            let speed = self.vel.dot(away) / away.length().max(0.001);
-            self.reach_speed = if self.reach < self.full_reach() { speed.max(0.0) } else { 0.0 };
+        if self.is_yo_yo() {
+            self.release_yo_yo(now - drag.start.0, (last.1 - drag.start.1).length());
         }
     }
 
@@ -326,15 +322,16 @@ impl Toy {
     }
 
     fn step(&mut self) {
+        if self.is_yo_yo() {
+            let still = self.step_yo_yo();
+            self.still_for = if still { self.still_for + STEP } else { 0.0 };
+            return;
+        }
         let mut acc = Vec2::default();
         let to_anchor = self.anchor - self.pos;
         let dist = to_anchor.length().max(0.001);
         let up = to_anchor * (1.0 / dist);
-        if self.body.reel && self.is_held() {
-            // In the hand it is wound up as far as needed.
-            self.reach = dist.clamp(self.body.radius, self.full_reach());
-        }
-        let stretch = dist - self.reach;
+        let stretch = dist - self.full_reach();
         let tied = self.set.roped && self.leaving.is_none();
         let taut = tied && stretch > -2.0;
         self.on_floor = false;
@@ -348,8 +345,7 @@ impl Toy {
                 // A rope pulls but never pushes.
                 let stiffness = self.stiffness();
                 let damping = 0.84 * (stiffness * body.mass).sqrt();
-                let longer = -self.vel.dot(up) - self.reach_speed;
-                let pull = stretch * stiffness + longer * damping;
+                let pull = stretch * stiffness - self.vel.dot(up) * damping;
                 acc = acc + up * (pull.max(0.0) / body.mass);
             }
             if let Some(leaving) = self.leaving.filter(|_| body.weight < 1.0) {
@@ -367,15 +363,7 @@ impl Toy {
             }
         }
 
-        if self.body.reel && taut && !self.is_held() {
-            self.run_string(-up.y);
-        }
-
-        if self.body.reel && tied && !self.on_floor {
-            // It turns the same way going down and coming up.
-            let goal = self.reach_speed.abs() / self.body.radius;
-            self.spin += (goal - self.spin) * 20.0 * STEP;
-        } else if self.on_floor && (self.vel.x.abs() > 5.0 || !tied) {
+        if self.on_floor && (self.vel.x.abs() > 5.0 || !tied) {
             self.spin = self.vel.x / self.body.radius;
         } else if tied {
             // The ring turns towards the rope, harder when the rope is taut.
@@ -394,32 +382,11 @@ impl Toy {
             leaving.time += STEP;
             return; // no rest before it is gone
         }
-        let ball_still = self.reach_speed == 0.0
-            && self.vel.length() < 3.0
-            && acc.length() < 60.0
-            && self.spin.abs() < 0.05;
+        let ball_still = self.vel.length() < 3.0 && acc.length() < 60.0 && self.spin.abs() < 0.05;
         self.ball_still_for = if ball_still { self.ball_still_for + STEP } else { 0.0 };
         // Do not keep the computer busy forever with a rope that fidgets a little.
         let still = ball_still && (rope_speed < 4.0 || self.ball_still_for > 5.0);
         self.still_for = if still { self.still_for + STEP } else { 0.0 };
-    }
-
-    /// A yo-yo unwinds its string, and from its end it winds itself up again.
-    /// `down` is 1 if the string hangs straight down.
-    fn run_string(&mut self, down: f32) {
-        let full = self.full_reach();
-        self.reach_speed += GRAVITY * REEL_GRAVITY * down * STEP;
-        self.reach += self.reach_speed * STEP;
-        if self.reach >= full {
-            self.reach = full;
-            self.reach_speed *= -REEL_RETURN;
-            if self.reach_speed > -45.0 {
-                self.reach_speed = 0.0;
-            }
-        } else if self.reach < self.body.radius {
-            self.reach = self.body.radius;
-            self.reach_speed = 0.0;
-        }
     }
 
     fn bounce(&mut self) {
@@ -497,7 +464,7 @@ impl Toy {
                 // taut one must be free to slip off, or it stays wound around.
                 let out = p.pos - self.pos;
                 let len = out.length().max(0.001);
-                if !taut && cut.is_none() && !self.body.reel && len < self.body.radius + 2.0 {
+                if !taut && cut.is_none() && len < self.body.radius + 2.0 {
                     p.pos = self.pos + out * ((self.body.radius + 2.0) / len);
                 }
             }
@@ -853,35 +820,6 @@ mod tests {
         };
         let [table, .., tyre] = Design::ALL.map(rests);
         assert!(table < 12.0 && tyre > 50.0, "{table} {tyre}");
-    }
-
-    #[test]
-    fn a_yo_yo_climbs_up_its_string_again() {
-        let mut toy = Toy::new(W, H, Settings { design: Design::YoYo, ..SET });
-        let (mut lowest, mut climbs, mut before) = (0.0_f32, 0, 0.0);
-        let mut highest_after = f32::MAX;
-        let mut time = 0.0;
-        while !toy.is_asleep() && time < 60.0 {
-            toy.advance(FRAME);
-            time += FRAME;
-            lowest = lowest.max(toy.ball().y);
-            climbs += (before >= 0.0 && toy.reach_speed < 0.0) as u32;
-            if climbs == 1 {
-                highest_after = highest_after.min(toy.ball().y);
-            }
-            before = toy.reach_speed;
-        }
-        println!("{climbs} climbs in {time:.1} s, down to {lowest:.0}, up to {highest_after:.0}");
-        assert!(climbs > 4 && time < 20.0);
-        assert!(highest_after < lowest * 0.6);
-        assert_eq!(toy.reach, toy.full_reach());
-        // Wound up in the hand it starts anew.
-        toy.grab(toy.ball(), 0.0);
-        toy.drag_to(toy.anchor + vec2(0.0, 60.0), 0.1);
-        run(&mut toy, 0.5);
-        toy.let_go(0.7);
-        run(&mut toy, 0.2);
-        assert!(toy.reach_speed > 50.0);
     }
 
     #[test]

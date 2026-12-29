@@ -83,8 +83,10 @@ impl Painter {
 
         if let Some(path) = rope_path(toy) {
             let colour = toy.settings().rope_colour;
-            line(pixmap, ts, &path, 5.0, rgb(darker(colour), 255));
-            line(pixmap, ts, &path, 2.6, rgb(colour, 255));
+            // A yo-yo hangs on a thin string.
+            let width = if toy.settings().design == Design::YoYo { 0.55 } else { 1.0 };
+            line(pixmap, ts, &path, 5.0 * width, rgb(darker(colour), 255));
+            line(pixmap, ts, &path, 2.6 * width, rgb(colour, 255));
         }
 
         self.ball(pixmap, toy.settings().design, toy.ball() * scale, r * scale, toy.angle());
@@ -425,6 +427,37 @@ mod tests {
         // Red stays red: the basketball is orange, not blue.
         let p = all[2].pixel(24, 40).unwrap();
         assert!(p.red() > p.blue());
+    }
+
+    /// The yo-yo after a tap, see `preview`.
+    #[test]
+    #[ignore]
+    fn yo_yo_film() {
+        let dir = std::env::var("PREVIEW_DIR").unwrap();
+        let set = Settings { design: Design::YoYo, ..Settings::DEFAULT };
+        let mut toy = Toy::new(500.0, 420.0, set);
+        for _ in 0..3600 {
+            toy.advance(1.0 / 60.0);
+        }
+        toy.grab(toy.ball(), 0.0);
+        toy.let_go(0.1);
+        let mut film = Pixmap::new(20 * 70, 310).unwrap();
+        for i in 0..20 {
+            for _ in 0..6 {
+                toy.advance(1.0 / 60.0);
+            }
+            let mut screen = Pixmap::new(500, 310).unwrap();
+            screen.fill(Color::from_rgba8(170, 150, 130, 255));
+            Painter::default().paint(&mut screen.as_mut(), &toy, 1.0);
+            let part = tiny_skia::IntRect::from_xywh(341, 0, 68, 310).unwrap();
+            let cell = screen.as_ref().clone_rect(part).unwrap();
+            let ts = Transform::identity();
+            film.draw_pixmap(i * 70, 0, cell.as_ref(), &PixmapPaint::default(), ts, None);
+        }
+        for p in film.data_mut().as_chunks_mut::<4>().0 {
+            p.swap(0, 2);
+        }
+        film.save_png(format!("{dir}/film-yoyo.png")).unwrap();
     }
 
     /// Writes pictures to look at: PREVIEW_DIR=/some/folder cargo test preview -- --ignored

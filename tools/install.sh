@@ -6,11 +6,12 @@ cd "$(dirname "$0")/.."
 id=io.github.deviablo.mymenuropeball
 bin="$HOME/.local/bin"
 share="${XDG_DATA_HOME:-$HOME/.local/share}"
-entry="$share/applications/$id.desktop"
+apps="$share/applications"
 icon="$share/icons/hicolor/scalable/apps/$id.svg"
 
 if [ "${1:-}" = --remove ]; then
-    rm -f "$bin/my-menuropeball" "$bin/my-menuropeball-settings" "$entry" "$icon"
+    rm -f "$bin/my-menuropeball" "$bin/my-menuropeball-settings" \
+        "$apps/$id.desktop" "$apps/$id-settings.desktop" "$icon"
     echo "Removed. If it starts after signing in, switch that off in the desktop settings."
     exit
 fi
@@ -20,7 +21,10 @@ install -Dm755 -t "$bin" target/release/my-menuropeball target/release/my-menuro
 install -Dm644 "data/$id.svg" "$icon"
 # With whole paths: ~/.local/bin is not always searched, and COSMIC does not
 # see an icon folder that was made after signing in.
-mkdir -p "$share/applications"
-sed -e "s|^Exec=.*|Exec=\"$bin/my-menuropeball\"|" -e "s|^Icon=.*|Icon=$icon|" \
-    "data/$id.desktop" > "$entry"
+# The second entry is hidden; it gives the settings window its icon.
+mkdir -p "$apps"
+for part in "" -settings; do
+    sed -e "s|^Exec=.*|Exec=\"$bin/my-menuropeball$part\"|" -e "s|^Icon=.*|Icon=$icon|" \
+        "data/$id$part.desktop" > "$apps/$id$part.desktop"
+done
 echo "Installed. Start: Ropeball in the app menu, or $bin/my-menuropeball"
