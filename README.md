@@ -8,10 +8,17 @@ A ball on a rope that hangs over your Linux desktop. Drag it, swing it, throw it
 
 - **Left mouse button:** hold the ball, drag it and let go to throw it.
 - **Right mouse button on the ball:** cuts the rope. The ball drops and rolls out of the screen.
-- **Icon in the panel:** a click opens the menu: settings, show or hide the ball (also brings back one that rolled away), cut or attach the rope, quit.
+- **Icon in the panel:** the left button shows or hides the ball and brings back one that rolled away, the right button opens a menu with the settings and quit.
 - **Settings:** six designs, size, bounce, length, stiffness and colour of the rope, with or without a rope, start after signing in. Everything takes effect at once.
 
 Clicks next to the ball go to the windows below. Without a panel for icons, start the program again: that brings the ball back or opens the settings.
+
+## Installing
+
+```sh
+tools/install.sh             # for you only, below ~/.local; adds it to the app menu
+tools/install.sh --remove    # takes it away again, your settings stay
+```
 
 ## Building
 

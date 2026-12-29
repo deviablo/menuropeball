@@ -11,7 +11,7 @@ use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 fn main() -> glib::ExitCode {
-    let app = adw::Application::builder().application_id(format!("{APP_ID}.settings")).build();
+    let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_startup(|_| {
         let css = gtk::CssProvider::new();
         css.load_from_string(".design:checked { box-shadow: inset 0 0 0 2px @accent_bg_color; }");
@@ -26,6 +26,9 @@ fn main() -> glib::ExitCode {
     });
     app.run()
 }
+
+/// The same on all sides of the window and between its parts.
+const MARGIN: i32 = 24;
 
 type Setter = fn(&mut Settings, f32);
 
@@ -113,20 +116,34 @@ impl Window {
         let last = adw::PreferencesGroup::new();
         last.add(&buttons);
 
-        let page = adw::PreferencesPage::new();
+        let page = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(MARGIN)
+            .margin_top(MARGIN - 10) // a heading brings some space of its own
+            .margin_bottom(MARGIN)
+            .margin_start(MARGIN)
+            .margin_end(MARGIN)
+            .width_request(440)
+            .build();
         for group in [&ball, &rope, &general, &last] {
-            page.add(group);
+            page.append(group);
         }
+        // As high as its content, but never higher than the screen.
+        let scrolled = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_height(true)
+            .max_content_height(screen_height() - 160)
+            .child(&page)
+            .build();
         let toasts = adw::ToastOverlay::new();
-        toasts.set_child(Some(&page));
-        let view = adw::ToolbarView::new();
-        view.add_top_bar(&adw::HeaderBar::new());
+        toasts.set_child(Some(&scrolled));
+        let view = adw::ToolbarView::builder().top_bar_style(adw::ToolbarStyle::Raised).build();
+        view.add_top_bar(&adw::HeaderBar::builder().decoration_layout(":close").build());
         view.set_content(Some(&toasts));
         let window = adw::ApplicationWindow::builder()
             .application(app)
-            .title(format!("My Menuropeball – {}", t("Settings")))
-            .default_width(480)
-            .default_height(880)
+            .title(t("Settings"))
+            .resizable(false)
             .content(&view)
             .build();
 
@@ -253,6 +270,13 @@ impl Window {
             self.toasts.add_toast(adw::Toast::builder().title(text).use_markup(false).build());
         }
     }
+}
+
+/// Of the smallest screen, in logical pixels.
+fn screen_height() -> i32 {
+    let monitors = gdk::Display::default().map(|d| d.monitors());
+    let monitors = monitors.iter().flat_map(|m| m.iter::<gdk::Monitor>().flatten());
+    monitors.map(|m| m.geometry().height()).filter(|h| *h > 0).min().unwrap_or(768)
 }
 
 fn slider(title: &'static str, range: RangeInclusive<f32>) -> (adw::ActionRow, gtk::Scale) {

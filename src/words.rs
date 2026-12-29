@@ -3,12 +3,8 @@
 use std::sync::OnceLock;
 
 const GERMAN: &[(&str, &str)] = &[
-    ("Show ball", "Ball zeigen"),
-    ("Hide ball", "Ball verstecken"),
-    ("Cut rope", "Seil durchschneiden"),
     ("Attach rope", "Seil befestigen"),
     ("Settings", "Einstellungen"),
-    ("Settings…", "Einstellungen …"),
     ("Quit", "Beenden"),
     ("Quit ball", "Ball beenden"),
     ("Ball", "Ball"),

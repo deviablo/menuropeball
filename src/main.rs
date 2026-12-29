@@ -62,8 +62,6 @@ const RIGHT_BUTTON: u32 = 0x111;
 #[derive(Debug)]
 pub enum Wish {
     ShowOrHide,
-    Cut,
-    Rope(bool),
     /// With the token that lets the window come to the front.
     OpenSettings(Option<String>),
     Reload,
@@ -120,7 +118,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         eprintln!("My Menuropeball: settings will only work after a restart ({error})");
     }
     let settings = Settings::load();
-    let tray = tray::start(settings, wishes);
+    let tray = tray::start(settings.design, wishes);
 
     let mut events: EventLoop<App> = EventLoop::try_new()?;
     let handle = events.handle();
@@ -137,7 +135,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let mut app = App {
         settings,
-        tray,
+        _tray: tray,
         painter: Painter::default(),
         registry: RegistryState::new(&globals),
         seats: SeatState::new(&globals, &qh),
@@ -224,7 +222,8 @@ impl Screen {
 
 struct App {
     settings: Settings,
-    tray: Option<tray::Handle>,
+    /// The icon in the panel stays as long as this does.
+    _tray: Option<tray::Handle>,
     painter: Painter,
     registry: RegistryState,
     seats: SeatState,
@@ -254,19 +253,6 @@ impl App {
         match wish {
             Wish::ShowOrHide if self.toy.is_some() => self.toy = None,
             Wish::ShowOrHide => self.show(),
-            Wish::Cut => {
-                if let Some(toy) = &mut self.toy {
-                    toy.cut();
-                }
-            }
-            Wish::Rope(roped) => {
-                // The window may have changed something since.
-                self.settings = Settings { roped, ..Settings::load() };
-                if let Err(error) = self.settings.save() {
-                    eprintln!("My Menuropeball: could not save the settings ({error})");
-                }
-                self.apply();
-            }
             Wish::Reload => {
                 self.settings = Settings::load();
                 self.apply();
@@ -277,7 +263,6 @@ impl App {
             Wish::Quit => self.exit = true,
         }
         self.refresh(qh);
-        self.tell_tray();
     }
 
     fn show(&mut self) {
@@ -291,12 +276,6 @@ impl App {
     fn apply(&mut self) {
         if let Some(toy) = &mut self.toy {
             toy.apply(self.settings);
-        }
-    }
-
-    fn tell_tray(&self) {
-        if let Some(tray) = &self.tray {
-            tray.update(|t| t.set(self.toy.is_some(), self.settings));
         }
     }
 
@@ -320,7 +299,6 @@ impl App {
             toy.advance((now - last).as_secs_f32());
             if toy.is_gone() {
                 self.toy = None;
-                self.tell_tray();
             }
         }
 

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <clipPath id="ball"><circle cx="64" cy="78" r="44"/></clipPath>
+    <radialGradient id="light" gradientUnits="userSpaceOnUse" cx="48.600" cy="60.400" r="70.400">
+      <stop offset="0" stop-color="#fff" stop-opacity=".47"/>
+      <stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".6" stop-color="#3a0a1e" stop-opacity="0"/>
+      <stop offset="1" stop-color="#3a0a1e" stop-opacity=".55"/>
+    </radialGradient>
+  </defs>
+  <path d="M64 4v28" stroke="#5b3f2a" stroke-width="9" stroke-linecap="round"/>
+  <path d="M64 4v28" stroke="#d9b07a" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="64" cy="78" r="44" fill="#ff6a4d"/>
+  <path clip-path="url(#ball)" fill="#fff3dc" d="M16 60Q64 82 112 60V86Q64 108 16 86z"/>
+  <circle cx="64" cy="78" r="44" fill="url(#light)"/>
+  <circle cx="64" cy="34" r="7" fill="none" stroke="#6b4a12" stroke-width="6"/>
+  <circle cx="64" cy="34" r="7" fill="none" stroke="#f2c14e" stroke-width="3.400"/>
+</svg>
