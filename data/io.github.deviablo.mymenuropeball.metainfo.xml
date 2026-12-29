@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.deviablo.mymenuropeball</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Ropeball</name>
+  <summary>A ball on a rope for your desktop</summary>
+  <summary xml:lang="de">Ein Ball am Seil für deinen Desktop</summary>
+  <developer id="io.github.deviablo"><name>Deviablo</name></developer>
+  <description>
+    <p>A ball on a rope hangs over your desktop. Drag it, swing it, throw it or cut it off, while you wait or think.</p>
+    <p xml:lang="de">Ein Ball hängt an einem Seil über deinem Desktop. Zieh ihn, schwing ihn, wirf ihn oder schneide ihn ab, während du wartest oder nachdenkst.</p>
+    <ul>
+      <li>Nine toys from table tennis ball to car tyre, each with its own size and physics</li>
+      <li xml:lang="de">Neun Gegenstände vom Tischtennisball bis zum Autoreifen, jeder mit eigener Größe und Physik</li>
+      <li>Clicks next to the ball go to the windows below</li>
+      <li xml:lang="de">Klicks neben den Ball gehen an die Fenster darunter</li>
+      <li>Needs a Wayland desktop such as COSMIC, KDE Plasma, Sway or Hyprland, not GNOME</li>
+      <li xml:lang="de">Braucht einen Wayland-Desktop wie COSMIC, KDE Plasma, Sway oder Hyprland, nicht GNOME</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.deviablo.mymenuropeball.desktop</launchable>
+  <url type="homepage">https://github.com/deviablo/mymenuropeball</url>
+  <url type="bugtracker">https://github.com/deviablo/mymenuropeball/issues</url>
+  <screenshots>
+    <screenshot type="default"><image>https://raw.githubusercontent.com/deviablo/mymenuropeball/main/data/screenshots/toys.png</image></screenshot>
+    <screenshot><image>https://raw.githubusercontent.com/deviablo/mymenuropeball/main/data/screenshots/settings.png</image></screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <supports><control>pointing</control></supports>
+  <releases>
+    <release version="1.0.0" date="2026-12-29"/>
+  </releases>
+</component>

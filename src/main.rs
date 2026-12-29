@@ -13,7 +13,7 @@ use std::time::Instant;
 use ropeball::control::{self, Word};
 use ropeball::draw::{self, Area, Painter};
 use ropeball::physics::{Toy, vec2};
-use ropeball::{autostart, settings::Settings};
+use ropeball::{SORRY, autostart, settings::Settings};
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState, FrameCallbackData, Region},
     delegate_dispatch2, delegate_registry,
@@ -88,8 +88,11 @@ fn run() -> Result<(), Box<dyn Error>> {
     let qh = queue.handle();
 
     let compositor = CompositorState::bind(&globals, &qh)?;
-    let layer_shell = LayerShell::bind(&globals, &qh)
-        .map_err(|_| "this desktop has no layer shell (GNOME, for example)")?;
+    let Ok(layer_shell) = LayerShell::bind(&globals, &qh) else {
+        // From the app menu nobody sees what is printed.
+        open_settings(None, &[SORRY]);
+        return Err("this desktop has no layer shell (GNOME, for example)".into());
+    };
     let shm = Shm::bind(&globals, &qh)?;
     let viewporter: WpViewporter = globals.bind(&qh, 1..=1, Scaling)?;
     let fractional: Option<WpFractionalScaleManagerV1> = globals.bind(&qh, 1..=1, Scaling).ok();
@@ -158,9 +161,10 @@ fn run() -> Result<(), Box<dyn Error>> {
     app.error.map_or(Ok(()), Err)
 }
 
-fn open_settings(token: Option<String>) {
+fn open_settings(token: Option<String>, arguments: &[&str]) {
     let started = autostart::sibling("my-menuropeball-settings").and_then(|program| {
         let mut command = Command::new(program);
+        command.args(arguments);
         if let Some(token) = token {
             command.env("XDG_ACTIVATION_TOKEN", token);
         }
@@ -317,9 +321,9 @@ impl App {
                 self.settings = Settings::load();
                 self.apply();
             }
-            Wish::OpenSettings(token) => open_settings(token),
+            Wish::OpenSettings(token) => open_settings(token, &[]),
             Wish::Again if self.toy.is_none() => self.show(),
-            Wish::Again => open_settings(None),
+            Wish::Again => open_settings(None, &[]),
             Wish::Quit => self.exit = true,
         }
         self.refresh(qh);

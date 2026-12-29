@@ -28,6 +28,10 @@ const GERMAN: &[(&str, &str)] = &[
     ("Without it the ball falls to the floor", "Ohne Seil fällt der Ball auf den Boden"),
     ("Start after signing in", "Nach dem Anmelden starten"),
     ("Restore defaults", "Standardwerte"),
+    (
+        "Ropeball does not work on this desktop. It runs on COSMIC, KDE Plasma, Sway and Hyprland with Wayland, but not on GNOME.",
+        "Ropeball läuft auf diesem Desktop nicht. Es läuft unter COSMIC, KDE Plasma, Sway und Hyprland mit Wayland, aber nicht unter GNOME.",
+    ),
     ("Could not save: ", "Speichern fehlgeschlagen: "),
 ];
 

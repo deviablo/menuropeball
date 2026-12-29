@@ -1,41 +1,93 @@
 # My Menuropeball
 
-A ball on a rope that hangs over your Linux desktop. Drag it, swing it, throw it, cut it off.
+A ball on a rope that hangs over your Linux desktop. Drag it, swing it, throw it, cut it off. In the app menu it is called **Ropeball**.
 
-**Work in progress.** One screen only, no packages yet. In English and German.
+*Deutsche Fassung: [README.de.md](README.de.md)*
+
+## Download
+
+| Your system | File |
+| --- | --- |
+| Ubuntu, Pop!_OS, Debian | **[Download .deb](https://github.com/deviablo/mymenuropeball/releases/download/v1.0.0/my-menuropeball_1.0.0_amd64.deb)** |
+| Fedora, openSUSE | **[Download .rpm](https://github.com/deviablo/mymenuropeball/releases/download/v1.0.0/my-menuropeball-1.0.0-1.x86_64.rpm)** |
+
+**Needs COSMIC, KDE Plasma, Sway or Hyprland with Wayland. It does not run on GNOME**, the usual desktop of Ubuntu and Fedora. So far it has only been tried on COSMIC.
+
+Not sure how to go on? See [Installing](#installing).
+
+![The nine toys](data/screenshots/toys.png)
 
 ## Using it
 
 - **Left mouse button:** hold the ball, drag it and let go to throw it.
 - **Right mouse button on the ball:** cuts the rope. The ball drops and rolls out of the screen.
 - **Icon in the panel:** the right button opens a menu: settings, show or hide the ball (show also brings back one that rolled away), quit. The left button does nothing.
-- **Settings:** nine toys – table tennis ball, tennis ball, basketball, football, billiard ball, balloon, yo-yo, donut and car tyre –, bounce, length, stiffness and colour of the rope, with or without a rope, start after signing in. Everything takes effect at once.
-
-Each toy has its own size and its own physics: the balloon sinks slowly, the donut lands with a plop, the billiard ball hardly jumps but rolls and rolls, the tyre pulls the rope down, and the yo-yo runs up and down its string. When it hangs still, a tap on it gives it a tug and it climbs up again.
 
 Clicks next to the ball go to the windows below. Without a panel for icons, start the program again: that brings the ball back or opens the settings.
 
+## The toys
+
+Each has its own size and its own physics.
+
+| Toy | How it behaves |
+| --- | --- |
+| Table tennis ball | hardly weighs anything, jumps well, the air stops it soon |
+| Tennis ball | the felt brakes it in the air and on the floor |
+| Basketball | jumps highest |
+| Football | a little lighter, jumps less |
+| Billiard ball | small and heavy, hardly jumps, but rolls and rolls |
+| Balloon | sinks slowly, no throw takes it far |
+| Yo-yo | runs up and down its string; a tap gives it a tug and it climbs up again |
+| Donut | lands with a plop |
+| Car tyre | big and heavy, pulls the rope down |
+
+<img src="data/screenshots/settings.png" alt="Settings" width="360">
+
+In the settings you also choose bounce, length, stiffness and colour of the rope, whether there is a rope at all, and whether the ball starts after signing in. Everything takes effect at once. In English and German.
+
 ## Installing
 
+Requires GTK 4.14 and libadwaita 1.5, for example Ubuntu 24.04, Debian 13, Fedora 40 or later.
+
+1. [Download](#download) the file for your system. It ends up in your `Downloads` folder.
+2. Open the file with a double click and choose “Install”. If that does not work, open a terminal and run the command for your system:
+
 ```sh
-tools/install.sh             # for you only, below ~/.local; adds it to the app menu
-tools/install.sh --remove    # takes it away again, your settings stay
+sudo apt install ~/Downloads/my-menuropeball_1.0.0_amd64.deb        # Ubuntu, Pop!_OS, Debian
+sudo dnf install ~/Downloads/my-menuropeball-1.0.0-1.x86_64.rpm     # Fedora
+sudo zypper install --allow-unsigned-rpm ~/Downloads/my-menuropeball-1.0.0-1.x86_64.rpm  # openSUSE
 ```
+
+3. Open “Ropeball” from the app menu.
+
+All versions are on the [releases page](https://github.com/deviablo/mymenuropeball/releases), under “Assets”.
+
+To remove it: `sudo apt remove my-menuropeball`, or the same with `dnf` or `zypper`.
+
+## Limits
+
+- The ball stays on one screen.
+- Touchscreens are not supported.
+
+## Privacy
+
+The app does not use the network and collects nothing. Your settings are in `~/.config/my-menuropeball/settings.conf`.
 
 ## Building
 
-Requires Rust, a C compiler, GTK 4.14 and libadwaita 1.5 with their development files. Runs on Wayland desktops with layer shell, such as COSMIC, KDE Plasma, Sway and Hyprland, but not GNOME. So far only tried on COSMIC.
-
 ```sh
-cargo build --release
-target/release/my-menuropeball
-cargo test
+sudo apt install rustup build-essential libgtk-4-dev libadwaita-1-dev rpm
+rustup default stable
+cargo test                  # all tests
+cargo build --release && target/release/my-menuropeball
+packaging/build.sh          # .deb and .rpm in dist/
+tools/install.sh            # for you only, below ~/.local; --remove takes it away again
 ```
 
-Build before running: the settings window is a second program next to the first.
+Build before running: the settings window is a second program next to the first. Remove a copy below `~/.local` before you install a package, or the app menu keeps starting that one.
 
-## About
+## License
 
-By Deviablo, <https://github.com/deviablo/mymenuropeball>. MIT license, see [LICENSE](LICENSE).
+By Deviablo, under the [MIT license](LICENSE): you may use, change and share it.
 
 The idea comes from the macOS app MenuRopeBall by Max Schneider. This project is written from scratch for Linux, uses none of its code or pictures and is not connected with it.

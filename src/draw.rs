@@ -429,6 +429,54 @@ mod tests {
         assert!(p.red() > p.blue());
     }
 
+    /// The picture for the README, see `preview`.
+    #[test]
+    #[ignore]
+    fn screenshot() {
+        let dir = std::env::var("PREVIEW_DIR").unwrap();
+        let mut scene = Pixmap::new(1800, 900).unwrap();
+        let back = tiny_skia::LinearGradient::new(
+            Point::from_xy(0.0, 0.0),
+            Point::from_xy(1800.0, 900.0),
+            vec![
+                GradientStop::new(0.0, Color::from_rgba8(43, 88, 118, 255)),
+                GradientStop::new(1.0, Color::from_rgba8(118, 92, 140, 255)),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        );
+        let all = tiny_skia::Rect::from_xywh(0.0, 0.0, 1800.0, 900.0).unwrap();
+        scene.fill_rect(all, &paint(back.unwrap()), Transform::identity(), None);
+        // Place of the rope and its length for every design.
+        let places = [
+            (70.0, 230.0),
+            (150.0, 130.0),
+            (250.0, 240.0),
+            (350.0, 90.0),
+            (430.0, 270.0),
+            (520.0, 110.0),
+            (600.0, 200.0),
+            (665.0, 90.0),
+            (780.0, 150.0),
+        ];
+        for (design, (x, rope_length)) in Design::ALL.into_iter().zip(places) {
+            let set = Settings { design, rope_length, ..Settings::DEFAULT };
+            let mut toy = Toy::new(400.0, 450.0, set);
+            for _ in 0..3600 {
+                toy.advance(1.0 / 60.0);
+            }
+            let mut cell = Pixmap::new(800, 900).unwrap();
+            Painter::default().paint(&mut cell.as_mut(), &toy, 2.0);
+            for p in cell.data_mut().as_chunks_mut::<4>().0 {
+                p.swap(0, 2);
+            }
+            let left = (x * 2.0) as i32 - 600; // the rope hangs at 3/4 of the width
+            let (plain, ts) = (PixmapPaint::default(), Transform::identity());
+            scene.draw_pixmap(left, 0, cell.as_ref(), &plain, ts, None);
+        }
+        scene.save_png(format!("{dir}/toys.png")).unwrap();
+    }
+
     /// The yo-yo after a tap, see `preview`.
     #[test]
     #[ignore]

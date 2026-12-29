@@ -1,0 +1,22 @@
+.TH MY-MENUROPEBALL 1 "December 2026" "My Menuropeball 1.0.0"
+.SH NAME
+my-menuropeball \- a ball on a rope for your desktop
+.SH SYNOPSIS
+.B my-menuropeball
+.SH DESCRIPTION
+Hangs a ball on a rope over the desktop.
+Drag it with the left mouse button and let go to throw it; the right button cuts the rope.
+The icon in the panel shows and hides the ball, opens the settings and quits.
+.PP
+If it is running already, a second start brings back a ball that is gone, or else opens the settings.
+.PP
+Needs a Wayland desktop with layer shell, such as COSMIC, KDE Plasma, Sway or Hyprland, but not GNOME.
+.SH FILES
+.TP
+.I ~/.config/my-menuropeball/settings.conf
+Settings.
+.TP
+.I ~/.config/autostart/io.github.deviablo.mymenuropeball.desktop
+Start after signing in.
+.SH SEE ALSO
+.BR my-menuropeball-settings (1)

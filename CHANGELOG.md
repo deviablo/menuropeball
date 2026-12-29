@@ -1,0 +1,13 @@
+# Changelog
+
+## 1.0.0
+
+First release.
+
+- A ball on a rope over your desktop: drag it, swing it, throw it
+- A right click cuts the rope, and the ball rolls out of the screen
+- Nine toys, each with its own size and physics: table tennis ball, tennis ball, basketball, football, billiard ball, balloon, yo-yo, donut and car tyre
+- Icon in the panel to show and hide the ball, open the settings and quit
+- Bounce, length, stiffness and colour of the rope, with or without a rope, start after signing in
+- English and German
+- Packages for Debian, Ubuntu, Fedora and openSUSE

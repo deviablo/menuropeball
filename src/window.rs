@@ -5,12 +5,13 @@ use adw::prelude::*;
 use gtk::{gdk, glib};
 use ropeball::control::{self, Word};
 use ropeball::settings::{Design, Settings};
-use ropeball::{APP_ID, autostart, draw, words::t};
+use ropeball::{APP_ID, SORRY, autostart, draw, words::t};
 use std::cell::{Cell, RefCell};
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 fn main() -> glib::ExitCode {
+    let sorry = std::env::args().any(|a| a == SORRY);
     let app = adw::Application::builder().application_id(format!("{APP_ID}-settings")).build();
     app.connect_startup(|_| {
         let css = gtk::CssProvider::new();
@@ -20,11 +21,29 @@ fn main() -> glib::ExitCode {
             gtk::style_context_add_provider_for_display(&display, &css, priority);
         }
     });
-    app.connect_activate(|app| match app.active_window() {
+    app.connect_activate(move |app| match app.active_window() {
         Some(window) => window.present(),
+        None if sorry => say_sorry(app),
         None => Window::open(app),
     });
-    app.run()
+    app.run_with_args::<&str>(&[])
+}
+
+fn say_sorry(app: &adw::Application) {
+    let text = gtk::Label::builder()
+        .label(t("Ropeball does not work on this desktop. It runs on COSMIC, KDE Plasma, Sway and Hyprland with Wayland, but not on GNOME."))
+        .wrap(true)
+        .max_width_chars(45)
+        .margin_top(MARGIN)
+        .margin_bottom(MARGIN)
+        .margin_start(MARGIN)
+        .margin_end(MARGIN)
+        .build();
+    let view = adw::ToolbarView::new();
+    view.add_top_bar(&adw::HeaderBar::builder().decoration_layout(":close").build());
+    view.set_content(Some(&text));
+    let window = adw::ApplicationWindow::builder().application(app).title("Ropeball");
+    window.resizable(false).content(&view).build().present();
 }
 
 /// The same on all sides of the window and between its parts.
