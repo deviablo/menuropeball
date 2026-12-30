@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1
+
+- The buzzers are only at the top, left and right, never at the bottom
+- They are placed so that a single shot can hit both: the second one also counts a softer hit
+- A buzzer flings the ball away, and where to depends on where it was touched
+- With the buzzers, very long ropes are shortened to about a third of the height of the screen
+- The second buzzer no longer moves while the ball is still on its way to it
+
 ## 1.2.0
 
 - Two buzzers on the edges of the screen to hit with the ball: confetti, streaks, and golden confetti for shots with a cut rope

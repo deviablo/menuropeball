@@ -631,10 +631,10 @@ mod tests {
             let (mut confetti, mut labels) = (0, 0);
             for frame in 0..2400 {
                 course.advance(Some(&mut toy), 1.0 / 60.0);
-                if frame % 120 == 59 {
-                    let aims = [0, 1].map(|i| course.aim(i).unwrap());
-                    if let Some((from, vel, _)) = aims.iter().find(|a| a.2.is_none()) {
-                        toy.shoot(*from, *vel);
+                if frame % 240 == 59 {
+                    let mut aims = (0..2).filter_map(|i| course.aim(i));
+                    if let Some((from, vel, _)) = aims.find(|a| a.2.is_none()) {
+                        toy.shoot(from, vel);
                     }
                 }
                 if frame % 11 != 0 {
@@ -710,6 +710,57 @@ mod tests {
             toy.advance(0.05);
         }
         assert!(!under(&toy, mouse), "the click belongs to the windows again");
+    }
+
+    /// Pairs of buzzers and the way of the ball that hits both, see `preview`.
+    #[test]
+    #[ignore]
+    fn pairs_picture() {
+        let dir = std::env::var("PREVIEW_DIR").unwrap();
+        let (w, h) = (1200, 710);
+        let mut sheet = Pixmap::new(2 * w + 20, 2 * h + 20).unwrap();
+        sheet.fill(Color::WHITE);
+        let designs = [Design::Basketball, Design::Football, Design::Tennis, Design::YoYo];
+        for (n, design) in designs.into_iter().enumerate() {
+            let size = vec2(1975.0, 1170.0);
+            let set = Settings { design, ..Settings::DEFAULT };
+            let mut toy = Toy::new(size.x, size.y, set);
+            let mut course = Course::new(n as u64 * 7 + 4);
+            course.new_ball(&toy);
+            for _ in 0..1200 {
+                course.advance(Some(&mut toy), 1.0 / 60.0);
+            }
+            let scale = w as f32 / size.x;
+            let mut cell = Pixmap::new(w, h).unwrap();
+            Painter::default().scene(&mut cell.as_mut(), Some(&toy), &course, scale);
+            let aim = course.double().next().unwrap();
+            toy.shoot(aim.0, aim.1);
+            let mut way = PathBuilder::new();
+            way.move_to(aim.0.x, aim.0.y);
+            for i in 0..600 {
+                if aim.2.is_some_and(|cut| i as f32 / 120.0 >= cut) && !toy.is_leaving() {
+                    toy.cut();
+                    let dot = circle(toy.ball(), 11.0);
+                    let white = Shader::SolidColor(Color::WHITE);
+                    fill(&mut cell.as_mut(), Transform::from_scale(scale, scale), dot, white);
+                }
+                course.advance(Some(&mut toy), 1.0 / 120.0);
+                way.line_to(toy.ball().x, toy.ball().y);
+                if course.buzzers().filter(|b| b.is_lit()).count() == 2 {
+                    break;
+                }
+            }
+            let ts = Transform::from_scale(scale, scale);
+            line(&mut cell.as_mut(), ts, &way.finish().unwrap(), 5.0, rgb(0xffe27a, 255));
+            for p in cell.data_mut().as_chunks_mut::<4>().0 {
+                p.swap(0, 2);
+            }
+            let (x, y) = ((n as u32 % 2 * (w + 20)) as i32, (n as u32 / 2 * (h + 20)) as i32);
+            let (plain, ts) = (PixmapPaint::default(), Transform::identity());
+            sheet.draw_pixmap(x, y, backdrop(w, h).as_ref(), &plain, ts, None);
+            sheet.draw_pixmap(x, y, cell.as_ref(), &plain, ts, None);
+        }
+        sheet.save_png(format!("{dir}/pairs.png")).unwrap();
     }
 
     #[test]

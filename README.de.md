@@ -8,8 +8,8 @@ Ein Ball am Seil, der über deinem Linux-Desktop hängt. Zieh ihn, schwing ihn, 
 
 | Dein System | Datei |
 | --- | --- |
-| Ubuntu, Pop!_OS, Debian | **[.deb herunterladen](https://github.com/deviablo/menuropeball/releases/download/v1.2.0/menuropeball_1.2.0_amd64.deb)** |
-| Fedora, openSUSE | **[.rpm herunterladen](https://github.com/deviablo/menuropeball/releases/download/v1.2.0/menuropeball-1.2.0-1.x86_64.rpm)** |
+| Ubuntu, Pop!_OS, Debian | **[.deb herunterladen](https://github.com/deviablo/menuropeball/releases/download/v1.2.1/menuropeball_1.2.1_amd64.deb)** |
+| Fedora, openSUSE | **[.rpm herunterladen](https://github.com/deviablo/menuropeball/releases/download/v1.2.1/menuropeball-1.2.1-1.x86_64.rpm)** |
 
 Läuft unter COSMIC, GNOME, KDE Plasma, Sway und Hyprland sowie auf X11-Desktops mit durchsichtigen Fenstern, zum Beispiel Cinnamon und Xfce. Ausprobiert ist es unter COSMIC und mit dem Fenstermanager von GNOME 50. Rückmeldungen zu anderen Desktops sind [willkommen](https://github.com/deviablo/menuropeball/issues).
 
@@ -29,13 +29,13 @@ Klicks neben den Ball gehen an die Fenster darunter. Gibt es keine Leiste für S
 
 ![Ein Buzzer wird getroffen](data/screenshots/game.de.png)
 
-Zwei rote Buzzer sitzen an zwei verschiedenen Rändern des Bildschirms: oben, unten, links oder rechts. Zieh den Ball zurück, bis das Seil spannt, ziele und lass los. Bei einem Treffer regnet es Konfetti, und der Buzzer wandert an eine andere Stelle.
+Zwei rote Buzzer sitzen an den Rändern des Bildschirms: oben, links oder rechts, nie unten. Zieh den Ball zurück, bis das Seil spannt, ziele und lass los. Bei einem Treffer regnet es Konfetti, und der Buzzer wandert an eine andere Stelle.
 
 - Ist ein Rand für das Seil zu weit weg, schneide es mit einem Rechtsklick durch, während der Ball fliegt. Lass die Maus dort, wo du losgelassen hast; auf den Ball musst du nicht klicken. Triffst du so, ist das Konfetti golden. Ein neuer Ball kommt von selbst, auch nach einem Fehlschuss.
 - Manche Plätze sind viel schwieriger als andere, erreichbar ist aber jeder.
 - Es zählt nur ein richtiger Schuss. Den Ball mit der Hand dagegenzuhalten, reicht nicht.
 - Treffer in Folge werden gezählt, ein Schuss daneben beendet die Serie.
-- Beide Buzzer mit einem Schuss: dreimal so viel Konfetti.
+- Beide Buzzer mit einem Schuss: dreimal so viel Konfetti. Sie sitzen immer so, dass es einen solchen Schuss gibt. Der erste schleudert den Ball weiter, und wohin, hängt davon ab, wo du ihn triffst. Nur bei ausgefallenen Seilen, also sehr kurz, sehr lang oder sehr weich, gibt es manchmal nur einen Buzzer.
 
 Mit den Buzzern hängt der Ball in der Mitte des Bildschirms, ohne sie weiter rechts. In den Einstellungen kannst du sie ausschalten.
 
@@ -67,9 +67,9 @@ Benötigt GTK 4.14 und libadwaita 1.5, also zum Beispiel Ubuntu 24.04, Debian 13
 2. Öffne die Datei mit einem Doppelklick und wähle „Installieren“. Klappt das nicht, öffne ein Terminal und führe den Befehl für dein System aus:
 
 ```sh
-sudo apt install ~/Downloads/menuropeball_1.2.0_amd64.deb        # Ubuntu, Pop!_OS, Debian
-sudo dnf install ~/Downloads/menuropeball-1.2.0-1.x86_64.rpm     # Fedora
-sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.2.0-1.x86_64.rpm  # openSUSE
+sudo apt install ~/Downloads/menuropeball_1.2.1_amd64.deb        # Ubuntu, Pop!_OS, Debian
+sudo dnf install ~/Downloads/menuropeball-1.2.1-1.x86_64.rpm     # Fedora
+sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.2.1-1.x86_64.rpm  # openSUSE
 ```
 
 3. Öffne „Ropeball“ im App-Menü.

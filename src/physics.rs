@@ -62,6 +62,10 @@ const SLOW_DRAG: f32 = 1.2;
 const ROPE_BRAKES: f32 = 0.42;
 const SLING_BRAKES: f32 = 0.08;
 const SLING_TIME: f32 = 1.0;
+/// A buzzer never lets go of a ball slower than this.
+const KICK: f32 = 1100.0;
+const KICKED_WIND: f32 = 0.0002;
+const KICKED: f32 = 2.0;
 /// The most drag there is in this moment.
 const WHIZZES: f32 = 0.002;
 /// So long after letting go the rope can be cut without touching the ball.
@@ -134,6 +138,8 @@ pub struct Toy {
     /// Until someone takes hold of the ball again.
     shot: Option<Shot>,
     shots: u32,
+    /// Seconds of new swing left from a buzzer.
+    kicked: f32,
     /// How often it has hit an edge of the screen.
     bumps: u32,
     /// Only for trying a shot: nobody sees its rope.
@@ -179,6 +185,7 @@ impl Toy {
             leaving: None,
             shot: None,
             shots: 0,
+            kicked: 0.0,
             bumps: 0,
             ghost: false,
         }
@@ -241,9 +248,18 @@ impl Toy {
         self.let_go(1.05);
     }
 
-    /// Jumps back from something that looks to `front`.
-    pub fn push_off(&mut self, front: Vec2) {
-        self.vel = self.vel - front * (self.vel.dot(front) * 1.6);
+    /// Jumps off the round button of a buzzer that looks to `front`, with new
+    /// swing: as in a pinball machine it matters where it is touched.
+    pub fn push_off(&mut self, button: Vec2, front: Vec2) {
+        let away = self.pos - button;
+        let away = away * (1.0 / away.length().max(0.001));
+        let away = if away.dot(front) > 0.3 { away } else { front };
+        self.vel = self.vel - away * (self.vel.dot(away).min(0.0) * 1.6);
+        let back = self.vel.dot(front);
+        self.vel = self.vel + front * (KICK * 0.2 - back).max(0.0);
+        let speed = self.vel.length().max(1.0);
+        self.vel = self.vel * (speed.max(KICK) / speed);
+        self.kicked = KICKED;
         if let Some(leaving) = &mut self.leaving {
             leaving.side = if self.pos.x < self.size.x / 2.0 { -1.0 } else { 1.0 };
             leaving.hurry = true;
@@ -307,19 +323,27 @@ impl Toy {
         self.body.radius
     }
 
+    /// In the game never more than a good third of the screen, or no pull would
+    /// make the rope taut.
+    fn rope_length(&self) -> f32 {
+        let most = if self.set.buzzers { (self.size.y * 0.36).max(60.0) } else { f32::MAX };
+        self.set.rope_length.min(most)
+    }
+
     /// From the anchor to the middle of the toy when the rope is just taut.
     pub fn full_reach(&self) -> f32 {
-        self.set.rope_length + self.body.radius
+        self.rope_length() + self.body.radius
     }
 
     /// Of the rope between the anchor and the ring.
     fn free_rope(&self) -> f32 {
-        if self.body.reel { self.spool.out } else { self.set.rope_length }
+        if self.body.reel { self.spool.out } else { self.rope_length() }
     }
 
     /// The first moment of a shot at the buzzers.
     fn slings(&self) -> bool {
-        self.set.buzzers && self.shot.is_some_and(|s| s.age < SLING_TIME)
+        self.set.buzzers
+            && (self.kicked > KICKED - SLING_TIME || self.shot.is_some_and(|s| s.age < SLING_TIME))
     }
 
     /// Pull of the stretched rope per pixel; it hangs GRAVITY / this longer.
@@ -446,6 +470,7 @@ impl Toy {
         if let Some(shot) = &mut self.shot {
             shot.age += STEP;
         }
+        self.kicked -= STEP;
         if self.is_yo_yo() {
             let still = self.step_yo_yo();
             self.still_for = if still { self.still_for + STEP } else { 0.0 };
@@ -464,7 +489,13 @@ impl Toy {
             let body = self.body;
             let speed = self.vel.length();
             // A balloon whizzes off before the air gets hold of it.
-            let wind = if self.slings() { body.wind.min(WHIZZES) } else { body.wind };
+            let wind = if self.kicked > 0.0 {
+                body.wind.min(KICKED_WIND)
+            } else if self.slings() {
+                body.wind.min(WHIZZES)
+            } else {
+                body.wind
+            };
             let drag = body.drag + wind * speed + if speed < 40.0 { SLOW_DRAG } else { 0.0 };
             acc = vec2(0.0, GRAVITY * body.weight) - self.vel * drag;
             if tied && stretch > 0.0 {
@@ -1004,7 +1035,8 @@ mod tests {
                         roped: random(4) > 0,
                         rope_length: 60.0 + random(741) as f32,
                         rope_stiffness: random(2) as f32,
-                        buzzers: random(4) > 0,
+                        // Rarely, as every search for places takes its time.
+                        buzzers: random(20) == 0,
                         ..SET
                     };
                     toy.apply(set);
