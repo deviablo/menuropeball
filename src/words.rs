@@ -5,10 +5,7 @@ use std::sync::OnceLock;
 const GERMAN: &[(&str, &str)] = &[
     ("Attach rope", "Seil befestigen"),
     ("Settings", "Einstellungen"),
-    ("Quit", "Beenden"),
     ("Quit application", "Anwendung beenden"),
-    ("Show ball", "Ball einblenden"),
-    ("Hide ball", "Ball ausblenden"),
     ("Ball", "Ball"),
     ("Rope", "Seil"),
     ("General", "Allgemein"),

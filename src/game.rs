@@ -13,8 +13,8 @@ use std::time::Instant;
 /// What the panel icon and the settings window ask for.
 #[derive(Debug)]
 pub enum Wish {
-    Show,
-    Hide,
+    /// Hides the ball, or brings it back.
+    Toggle,
     /// With the token that lets the window come to the front.
     OpenSettings(Option<String>),
     Reload,
@@ -24,7 +24,8 @@ pub enum Wish {
 
 pub struct Game {
     pub settings: Settings,
-    tray: Option<tray::Handle>,
+    /// Kept for as long as the icon is to be there.
+    _tray: Option<tray::Handle>,
     /// None while the ball is hidden.
     pub toy: Option<Toy>,
     /// Of the place for the ball, in logical pixels.
@@ -52,7 +53,7 @@ impl Game {
         let settings = Settings::load();
         let game = Game {
             settings,
-            tray: tray::start(settings.design, wishes),
+            _tray: tray::start(settings.design, wishes),
             toy: None,
             size: (0, 0),
             started: Instant::now(),
@@ -64,9 +65,8 @@ impl Game {
     /// Returns false if this was the wish to quit.
     pub fn fulfil(&mut self, wish: Wish) -> bool {
         match wish {
-            Wish::Show if self.toy.is_some() => {}
-            Wish::Show => self.show(),
-            Wish::Hide => self.toy = None,
+            Wish::Toggle if self.toy.is_some() => self.toy = None,
+            Wish::Toggle => self.show(),
             Wish::Reload => {
                 self.settings = Settings::load();
                 if let Some(toy) = &mut self.toy {
@@ -78,7 +78,6 @@ impl Game {
             Wish::Again => open_settings(None, &[]),
             Wish::Quit => return false,
         }
-        self.tell_tray();
         true
     }
 
@@ -87,13 +86,6 @@ impl Game {
         if width > 0 && height > 0 {
             self.toy = Some(Toy::new(width as f32, height as f32, self.settings));
             self.last_frame = None;
-        }
-    }
-
-    fn tell_tray(&self) {
-        if let Some(tray) = &self.tray {
-            let visible = self.toy.is_some();
-            tray.update(|t| t.visible = visible);
         }
     }
 
@@ -128,7 +120,6 @@ impl Game {
             toy.advance((now - last).as_secs_f32());
             if toy.is_gone() {
                 self.toy = None;
-                self.tell_tray();
             }
         }
         let moving = self.toy.as_ref().is_some_and(|t| !t.is_asleep());

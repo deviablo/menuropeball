@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- A click on the icon in the panel hides the ball or shows it again; its menu now only has the settings and quit application
+
 ## 1.1.0
 
 - Runs on GNOME, the usual desktop of Ubuntu and Fedora, and on X11 desktops such as Cinnamon and Xfce
