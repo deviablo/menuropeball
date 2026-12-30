@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Two buzzers on the edges of the screen to hit with the ball: confetti, streaks, and golden confetti for shots with a cut rope
+- The buzzers can be switched off in the settings
+- "Update" in the menu of the icon is now called "Check for updates", "Quit application" is just "Quit"
+
 ## 1.1.2
 
 - New entry "Update" in the menu of the icon: says whether there is a newer version and leads to GitHub

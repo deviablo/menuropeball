@@ -3,7 +3,9 @@
 pub mod autostart;
 pub mod body;
 pub mod control;
+pub mod course;
 pub mod draw;
+mod letters;
 pub mod physics;
 pub mod settings;
 pub mod words;

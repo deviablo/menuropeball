@@ -57,6 +57,15 @@ const SOFTEST: f32 = 36.0;
 const STIFFEST: f32 = 400.0;
 /// Extra drag for slow movement, so that the ball comes to rest at some point.
 const SLOW_DRAG: f32 = 1.2;
+/// How much a stretched rope brakes, 1 is no swinging at all: always, and in
+/// the first moment of a shot at the buzzers, where it has to sling.
+const ROPE_BRAKES: f32 = 0.42;
+const SLING_BRAKES: f32 = 0.08;
+const SLING_TIME: f32 = 1.0;
+/// The most drag there is in this moment.
+const WHIZZES: f32 = 0.002;
+/// So long after letting go the rope can be cut without touching the ball.
+const CUT_TIME: f32 = 2.5;
 const WALL_GRIP: f32 = 0.98;
 const MAX_SPEED: f32 = 2800.0;
 /// A slower ball stays on the floor and rolls.
@@ -75,6 +84,11 @@ const ROPE_DAMPING: f32 = 0.985;
 /// Least distance between every other point, in segments; 2 is a stiff rod.
 const MIN_BEND: f32 = 1.75;
 
+/// A pull this short is a touch and not a shot.
+const SHOT_WAY: f32 = 20.0;
+/// Unless it is a quick throw.
+const SHOT_SPEED: f32 = 300.0;
+
 /// Only this much of the last mouse movement counts for a throw.
 const THROW_WINDOW: f64 = 0.08;
 
@@ -89,6 +103,14 @@ struct Drag {
     offset: Vec2,
     start: (f64, Vec2),
     samples: VecDeque<(f64, Vec2)>,
+}
+
+/// The ball was pulled and let go.
+#[derive(Clone, Copy)]
+pub struct Shot {
+    pub number: u32,
+    pub from: Vec2,
+    age: f32,
 }
 
 pub struct Toy {
@@ -109,6 +131,13 @@ pub struct Toy {
     ball_still_for: f32,
     on_floor: bool,
     leaving: Option<Leaving>,
+    /// Until someone takes hold of the ball again.
+    shot: Option<Shot>,
+    shots: u32,
+    /// How often it has hit an edge of the screen.
+    bumps: u32,
+    /// Only for trying a shot: nobody sees its rope.
+    ghost: bool,
 }
 
 /// The rope was cut and the ball is on its way out.
@@ -117,12 +146,14 @@ struct Leaving {
     /// -1 is left, 1 is right.
     side: f32,
     time: f32,
+    /// The next ball is waiting.
+    hurry: bool,
 }
 
 impl Toy {
     /// The ball starts at the top edge and drops into its rope.
     pub fn new(width: f32, height: f32, set: Settings) -> Toy {
-        let anchor = vec2(width * 0.75, 0.0);
+        let anchor = anchor(width, &set);
         let body = set.design.body();
         let pos = vec2(anchor.x + 1.0, body.radius);
         Toy {
@@ -146,7 +177,78 @@ impl Toy {
             ball_still_for: 0.0,
             on_floor: false,
             leaving: None,
+            shot: None,
+            shots: 0,
+            bumps: 0,
+            ghost: false,
         }
+    }
+
+    /// A ball just let go, `far` from the anchor in a direction.
+    pub(crate) fn ghost(size: Vec2, set: Settings, direction: Vec2, far: f32, vel: Vec2) -> Toy {
+        let mut toy = Toy::new(size.x, size.y, set);
+        toy.ghost = true;
+        toy.pos = toy.inside(toy.anchor + direction * far);
+        toy.vel = vel;
+        toy.shot = Some(Shot { number: 0, from: toy.pos, age: 0.0 });
+        if toy.is_yo_yo() {
+            toy.pos = toy.within_string(toy.pos);
+            toy.release_yo_yo(1.0, SHOT_WAY);
+        }
+        toy
+    }
+
+    pub fn anchor(&self) -> Vec2 {
+        self.anchor
+    }
+
+    pub fn size(&self) -> Vec2 {
+        self.size
+    }
+
+    pub fn bumps(&self) -> u32 {
+        self.bumps
+    }
+
+    /// Of the usual gravity, see `Body`.
+    pub fn weight(&self) -> f32 {
+        self.body.weight
+    }
+
+    pub fn velocity(&self) -> Vec2 {
+        self.vel
+    }
+
+    /// In the game nobody could click on the ball in flight. For a moment the
+    /// rope can be cut from where it was let go: there the mouse still is.
+    pub fn cut_from(&self) -> Option<Vec2> {
+        let waits = self.set.buzzers && self.set.roped && !self.is_leaving() && !self.is_asleep();
+        self.shot.filter(|s| waits && s.age < CUT_TIME).map(|s| s.from)
+    }
+
+    pub fn shot(&self) -> Option<Shot> {
+        self.shot
+    }
+
+    /// Takes the ball somewhere and lets it go with a speed.
+    #[cfg(test)]
+    pub fn shoot(&mut self, from: Vec2, vel: Vec2) {
+        let ball = self.pos;
+        self.grab(ball, 0.0);
+        self.drag_to(from - vel * 0.05, 1.0);
+        self.drag_to(from, 1.05);
+        self.drag.as_mut().unwrap().samples.pop_front();
+        self.let_go(1.05);
+    }
+
+    /// Jumps back from something that looks to `front`.
+    pub fn push_off(&mut self, front: Vec2) {
+        self.vel = self.vel - front * (self.vel.dot(front) * 1.6);
+        if let Some(leaving) = &mut self.leaving {
+            leaving.side = if self.pos.x < self.size.x / 2.0 { -1.0 } else { 1.0 };
+            leaving.hurry = true;
+        }
+        self.wake();
     }
 
     pub fn settings(&self) -> &Settings {
@@ -159,13 +261,15 @@ impl Toy {
             // Its rope is cut already, the next ball gets the new one.
             set.roped = self.set.roped;
             set.rope_length = self.set.rope_length;
+            set.buzzers = self.set.buzzers;
         }
         let old = std::mem::replace(&mut self.set, set);
         self.body = set.design.body();
+        let moved = std::mem::replace(&mut self.anchor, anchor(self.size.x, &set)) != self.anchor;
         self.pos = self.inside(self.pos);
         if !set.roped {
             self.rope.clear();
-        } else if !old.roped || old.rope_length != set.rope_length {
+        } else if !old.roped || old.rope_length != set.rope_length || moved {
             self.rope = straight_rope(self.anchor, self.ring(), set.rope_length);
         }
         self.wake();
@@ -184,7 +288,7 @@ impl Toy {
         } else {
             1.0
         };
-        self.leaving = Some(Leaving { side, time: 0.0 });
+        self.leaving = Some(Leaving { side, time: 0.0, hurry: false });
         self.wake();
     }
 
@@ -204,13 +308,18 @@ impl Toy {
     }
 
     /// From the anchor to the middle of the toy when the rope is just taut.
-    fn full_reach(&self) -> f32 {
+    pub fn full_reach(&self) -> f32 {
         self.set.rope_length + self.body.radius
     }
 
     /// Of the rope between the anchor and the ring.
     fn free_rope(&self) -> f32 {
         if self.body.reel { self.spool.out } else { self.set.rope_length }
+    }
+
+    /// The first moment of a shot at the buzzers.
+    fn slings(&self) -> bool {
+        self.set.buzzers && self.shot.is_some_and(|s| s.age < SLING_TIME)
     }
 
     /// Pull of the stretched rope per pixel; it hangs GRAVITY / this longer.
@@ -220,7 +329,7 @@ impl Toy {
 
     pub fn resize(&mut self, width: f32, height: f32) {
         self.size = vec2(width, height);
-        self.anchor = vec2(width * 0.75, 0.0);
+        self.anchor = anchor(width, &self.set);
         self.pos = self.inside(self.pos);
         self.wake();
     }
@@ -269,6 +378,7 @@ impl Toy {
             samples: VecDeque::from([(now, mouse)]),
         });
         self.vel = Vec2::default();
+        self.shot = None;
         self.wake();
         true
     }
@@ -299,16 +409,27 @@ impl Toy {
             let time = (now - start).max(0.008) as f32;
             ((last.1 - first.1) * (1.0 / time)).limited(MAX_SPEED)
         };
+        let way = (last.1 - drag.start.1).length();
         if self.is_yo_yo() {
-            self.release_yo_yo(now - drag.start.0, (last.1 - drag.start.1).length());
+            self.release_yo_yo(now - drag.start.0, way);
+        }
+        if way >= SHOT_WAY || self.vel.length() > SHOT_SPEED {
+            self.shots += 1;
+            self.shot = Some(Shot { number: self.shots, from: self.pos, age: 0.0 });
         }
     }
 
     pub fn advance(&mut self, seconds: f32) {
+        self.advance_with(seconds, |_| {});
+    }
+
+    /// Calls `after` for every small step on the way.
+    pub fn advance_with(&mut self, seconds: f32, mut after: impl FnMut(&mut Toy)) {
         self.leftover += seconds.clamp(0.0, MAX_FRAME);
         while self.leftover >= STEP {
             self.leftover -= STEP;
             self.step();
+            after(self);
         }
     }
 
@@ -322,6 +443,9 @@ impl Toy {
     }
 
     fn step(&mut self) {
+        if let Some(shot) = &mut self.shot {
+            shot.age += STEP;
+        }
         if self.is_yo_yo() {
             let still = self.step_yo_yo();
             self.still_for = if still { self.still_for + STEP } else { 0.0 };
@@ -339,26 +463,33 @@ impl Toy {
         if self.drag.is_none() {
             let body = self.body;
             let speed = self.vel.length();
-            let drag = body.drag + body.wind * speed + if speed < 40.0 { SLOW_DRAG } else { 0.0 };
+            // A balloon whizzes off before the air gets hold of it.
+            let wind = if self.slings() { body.wind.min(WHIZZES) } else { body.wind };
+            let drag = body.drag + wind * speed + if speed < 40.0 { SLOW_DRAG } else { 0.0 };
             acc = vec2(0.0, GRAVITY * body.weight) - self.vel * drag;
             if tied && stretch > 0.0 {
                 // A rope pulls but never pushes.
                 let stiffness = self.stiffness();
-                let damping = 0.84 * (stiffness * body.mass).sqrt();
+                let brakes = if self.slings() { SLING_BRAKES } else { ROPE_BRAKES };
+                let damping = 2.0 * brakes * (stiffness * body.mass).sqrt();
                 let pull = stretch * stiffness - self.vel.dot(up) * damping;
                 acc = acc + up * (pull.max(0.0) / body.mass);
             }
             if let Some(leaving) = self.leaving.filter(|_| body.weight < 1.0) {
                 // A draught, or a balloon would never get anywhere.
-                self.vel.x += (leaving.side * body.away - self.vel.x) * 0.8 * STEP;
+                let draught = if leaving.hurry { 4.0 } else { 0.8 };
+                self.vel.x += (leaving.side * body.away - self.vel.x) * draught * STEP;
             }
             self.vel = (self.vel + acc * STEP).limited(MAX_SPEED);
             self.pos = self.pos + self.vel * STEP;
             self.bounce();
             if self.on_floor {
                 acc.y = 0.0;
+                if let Some(leaving) = &mut self.leaving {
+                    leaving.hurry |= self.shot.is_some();
+                }
                 let goal = self.leaving.map_or(0.0, |l| l.side * body.away);
-                let rolling = if self.leaving.is_some() { 1.5 } else { body.roll };
+                let rolling = self.leaving.map_or(body.roll, |l| if l.hurry { 6.0 } else { 1.5 });
                 self.vel.x += (goal - self.vel.x) * rolling * STEP;
             }
         }
@@ -376,7 +507,7 @@ impl Toy {
         }
         self.angle += self.spin * STEP;
 
-        let rope_speed = if self.set.roped { self.step_rope(taut) } else { 0.0 };
+        let rope_speed = if self.set.roped && !self.ghost { self.step_rope(taut) } else { 0.0 };
 
         if let Some(leaving) = &mut self.leaving {
             leaving.time += STEP;
@@ -395,6 +526,7 @@ impl Toy {
         if p.x != self.pos.x {
             let side = (self.pos.x - p.x).signum(); // 1 is the right wall
             if self.vel.x * side > 0.0 {
+                self.bumps += 1;
                 self.spin = -side * self.vel.y / self.body.radius;
                 self.vel = vec2(-self.vel.x * keep, self.vel.y * WALL_GRIP);
             }
@@ -402,6 +534,7 @@ impl Toy {
         if p.y != self.pos.y {
             let side = (self.pos.y - p.y).signum(); // 1 is the floor
             if self.vel.y * side > 0.0 {
+                self.bumps += 1;
                 self.spin = side * self.vel.x / self.body.radius;
                 self.vel = vec2(self.vel.x * WALL_GRIP, -self.vel.y * keep);
                 if side > 0.0 && self.vel.y > -SMALL_HOP {
@@ -486,6 +619,12 @@ impl Toy {
     }
 }
 
+/// Usually on the right, where it is less in the way. In the game it hangs in
+/// the middle, or the left edge would be out of reach.
+fn anchor(width: f32, set: &Settings) -> Vec2 {
+    vec2(width * if set.buzzers && set.roped { 0.5 } else { 0.75 }, 0.0)
+}
+
 fn straight_rope(from: Vec2, to: Vec2, length: f32) -> Vec<RopePoint> {
     let segments = (length / SEGMENT_LENGTH).round().clamp(8.0, 50.0) as usize;
     (0..=segments)
@@ -503,7 +642,7 @@ mod tests {
 
     const W: f32 = 1975.0;
     const H: f32 = 1200.0;
-    const SET: Settings = Settings::DEFAULT;
+    const SET: Settings = Settings { buzzers: false, ..Settings::DEFAULT };
     const RADIUS: f32 = SET.design.body().radius;
     const ROPE_LENGTH: f32 = SET.rope_length;
     const FRAME: f32 = 1.0 / 60.0;
@@ -851,6 +990,8 @@ mod tests {
         let mut set = SET;
         let mut size = vec2(W, H);
         let mut toy = Toy::new(size.x, size.y, set);
+        let mut course = crate::course::Course::new(1);
+        course.new_ball(&toy);
         let mut now = 0.0;
         for _ in 0..12_000 {
             now += random(100) as f64 / 1000.0;
@@ -863,6 +1004,7 @@ mod tests {
                         roped: random(4) > 0,
                         rope_length: 60.0 + random(741) as f32,
                         rope_stiffness: random(2) as f32,
+                        buzzers: random(4) > 0,
                         ..SET
                     };
                     toy.apply(set);
@@ -871,6 +1013,7 @@ mod tests {
                     // From a tiny window to a wall of screens.
                     size = vec2(1.0 + random(8000) as f32, 1.0 + random(4000) as f32);
                     toy.resize(size.x, size.y);
+                    course.fit(&toy);
                 }
                 2 if random(10) == 0 => toy.cut(),
                 3..=6 => {
@@ -878,7 +1021,7 @@ mod tests {
                 }
                 7..=9 => toy.let_go(now),
                 10..=20 => toy.drag_to(mouse, now),
-                _ => toy.advance(random(300) as f32 / 1000.0),
+                _ => course.advance(Some(&mut toy), random(300) as f32 / 1000.0),
             }
             let area = crate::draw::area(&toy, 1.75, size.x as i32, size.y as i32);
             assert!(area.x >= 0 && area.x + area.width <= size.x as i32);
@@ -891,6 +1034,7 @@ mod tests {
             }
             if toy.is_gone() {
                 toy = Toy::new(size.x, size.y, set);
+                course.new_ball(&toy);
             }
         }
     }

@@ -5,8 +5,8 @@ use std::sync::OnceLock;
 const GERMAN: &[(&str, &str)] = &[
     ("Attach rope", "Seil befestigen"),
     ("Settings", "Einstellungen"),
-    ("Quit application", "Anwendung beenden"),
-    ("Update", "Update"),
+    ("Quit", "Beenden"),
+    ("Check for updates", "Auf Updates prüfen"),
     ("Looking for updates …", "Suche nach Updates …"),
     ("Ropeball is up to date", "Ropeball ist aktuell"),
     ("Update available", "Update vorhanden"),
@@ -16,6 +16,9 @@ const GERMAN: &[(&str, &str)] = &[
     ("New version: ", "Neue Version: "),
     ("Open on GitHub", "Auf GitHub öffnen"),
     ("Ball", "Ball"),
+    ("Buzzers", "Buzzer"),
+    ("Hit them with the ball for some confetti", "Triff sie mit dem Ball, dann regnet es Konfetti"),
+    ("in a row", "in Folge"),
     ("Rope", "Seil"),
     ("General", "Allgemein"),
     ("Table tennis ball", "Tischtennisball"),
@@ -51,6 +54,11 @@ fn is_german() -> bool {
         let first = set("LANGUAGE").filter(|_| !language.is_empty() && language != "C");
         first.unwrap_or(language).starts_with("de")
     })
+}
+
+#[cfg(test)]
+pub fn both(english: &str) -> [&'static str; 2] {
+    GERMAN.iter().find(|(e, _)| *e == english).map(|(e, g)| [*e, *g]).unwrap()
 }
 
 pub fn t(english: &'static str) -> &'static str {

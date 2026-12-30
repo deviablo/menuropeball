@@ -5,11 +5,12 @@ use crate::tray;
 use ropeball::UPDATE;
 use ropeball::autostart;
 use ropeball::control::{self, Word};
+use ropeball::course::Course;
 use ropeball::physics::Toy;
 use ropeball::settings::Settings;
 use smithay_client_toolkit::reexports::calloop::channel::{self, Channel};
 use std::process::Command;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 /// What the panel icon and the settings window ask for.
 #[derive(Debug)]
@@ -31,6 +32,7 @@ pub struct Game {
     _tray: Option<tray::Handle>,
     /// None while the ball is hidden.
     pub toy: Option<Toy>,
+    pub course: Course,
     /// Of the place for the ball, in logical pixels.
     pub size: (u32, u32),
     started: Instant,
@@ -58,6 +60,7 @@ impl Game {
             settings,
             _tray: tray::start(settings.design, wishes),
             toy: None,
+            course: Course::new(seed()),
             size: (0, 0),
             started: Instant::now(),
             last_frame: None,
@@ -68,12 +71,17 @@ impl Game {
     /// Returns false if this was the wish to quit.
     pub fn fulfil(&mut self, wish: Wish) -> bool {
         match wish {
-            Wish::Toggle if self.toy.is_some() => self.toy = None,
+            Wish::Toggle if self.toy.is_some() => {
+                self.toy = None;
+                self.course.finish_shot();
+                self.course.hide();
+            }
             Wish::Toggle => self.show(),
             Wish::Reload => {
                 self.settings = Settings::load();
                 if let Some(toy) = &mut self.toy {
                     toy.apply(self.settings);
+                    self.course.fit(toy);
                 }
             }
             Wish::OpenSettings(token) => open_settings(token, &[]),
@@ -88,7 +96,9 @@ impl Game {
     fn show(&mut self) {
         let (width, height) = self.size;
         if width > 0 && height > 0 {
-            self.toy = Some(Toy::new(width as f32, height as f32, self.settings));
+            let toy = Toy::new(width as f32, height as f32, self.settings);
+            self.course.new_ball(&toy);
+            self.toy = Some(toy);
             self.last_frame = None;
         }
     }
@@ -98,7 +108,10 @@ impl Game {
         let first = self.size == (0, 0);
         self.size = (width, height);
         match &mut self.toy {
-            Some(toy) => toy.resize(width as f32, height as f32),
+            Some(toy) => {
+                toy.resize(width as f32, height as f32);
+                self.course.fit(toy);
+            }
             None if first => self.show(),
             None => {}
         }
@@ -116,17 +129,20 @@ impl Game {
         }
     }
 
-    /// Moves the ball by the time since the last picture. Returns whether it
-    /// needs another one after this.
+    /// Moves everything by the time since the last picture. Returns whether
+    /// there has to be another one after this.
     pub fn advance(&mut self) -> bool {
         let now = Instant::now();
-        if let (Some(toy), Some(last)) = (&mut self.toy, self.last_frame) {
-            toy.advance((now - last).as_secs_f32());
-            if toy.is_gone() {
-                self.toy = None;
+        if let Some(last) = self.last_frame {
+            self.course.advance(self.toy.as_mut(), (now - last).as_secs_f32());
+            if let Some(toy) = self.toy.take_if(|t| t.is_gone()) {
+                self.course.finish_shot();
+                if self.course.wants_new_ball(&toy) {
+                    self.show();
+                }
             }
         }
-        let moving = self.toy.as_ref().is_some_and(|t| !t.is_asleep());
+        let moving = self.toy.as_ref().is_some_and(|t| !t.is_asleep()) || self.course.is_moving();
         self.last_frame = moving.then_some(now);
         moving
     }
@@ -135,6 +151,12 @@ impl Game {
     pub fn pause(&mut self) {
         self.last_frame = None;
     }
+}
+
+/// Only so that the buzzers are not always in the same places.
+fn seed() -> u64 {
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+    now.map_or(1, |t| t.as_nanos() as u64)
 }
 
 pub fn open_settings(token: Option<String>, arguments: &[&str]) {

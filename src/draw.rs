@@ -1,8 +1,11 @@
 //! Paints the toy. Wayland wants the bytes as BGRA and tiny-skia writes RGBA,
 //! so every colour is made with red and blue swapped, see `rgb`.
 
+use crate::course::{AROUND, BUTTON, Buzzer, Course, DEPTH, Label, Piece};
+use crate::letters;
 use crate::physics::{Toy, Vec2, vec2};
 use crate::settings::Design;
+use crate::words::t;
 use std::f32::consts::{PI, TAU};
 use tiny_skia::{
     Color, FillRule, FilterQuality, GradientStop, LineCap, LineJoin, Mask, Paint, Path,
@@ -56,6 +59,11 @@ pub fn area(toy: &Toy, scale: f32, width: i32, height: i32) -> Area {
             .chain(toy.rope().map(|p| around(p, 5.0)))
             .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))
             .unwrap();
+    cut([x0, y0, x1, y1], scale, width, height)
+}
+
+/// Left, top, right and bottom in logical pixels as an area of the buffer.
+fn cut([x0, y0, x1, y1]: [f32; 4], scale: f32, width: i32, height: i32) -> Area {
     let left = ((x0 * scale).floor() as i32 - 1).clamp(0, width);
     let top = ((y0 * scale).floor() as i32 - 1).clamp(0, height);
     let right = ((x1 * scale).ceil() as i32 + 1).clamp(left, width);
@@ -63,27 +71,77 @@ pub fn area(toy: &Toy, scale: f32, width: i32, height: i32) -> Area {
     Area { x: left, y: top, width: right - left, height: bottom - top }
 }
 
+/// All areas that `Painter::scene` may touch. Many small ones, as the space
+/// between ball, buzzers and confetti would be a lot to clear and send.
+pub fn areas(toy: Option<&Toy>, course: &Course, scale: f32, width: i32, height: i32) -> Vec<Area> {
+    let around = |p: Vec2, r: f32| cut([p.x - r, p.y - r, p.x + r, p.y + r], scale, width, height);
+    let mut all = Vec::new();
+    if let Some(toy) = toy {
+        all.push(area(toy, scale, width, height));
+        all.extend(course.buzzers().map(|b| around(b.pos, AROUND)));
+    }
+    all.extend(course.confetti().iter().map(|p| around(p.pos, p.size.length() / 2.0 + 1.0)));
+    if let Some(label) = course.label() {
+        let (lines, corner) = label_lines(&label, width as f32 / scale);
+        let (mut low, mut high) = (corner, corner);
+        for p in lines.iter().flatten() {
+            low = vec2(low.x.min(p.x), low.y.min(p.y));
+            high = vec2(high.x.max(p.x), high.y.max(p.y));
+        }
+        let edge = LABEL_EDGE / 2.0 + 1.0;
+        let sides = [low.x - edge, low.y - edge, high.x + edge, high.y + edge];
+        all.push(cut(sides, scale, width, height));
+    }
+    all.retain(|a| a.width > 0 && a.height > 0);
+    all
+}
+
+const LABEL_SIZE: f32 = 3.4;
+const LABEL_WIDTH: f32 = 5.5;
+const LABEL_EDGE: f32 = 11.0;
+
+/// The lines of the label and its upper left corner. It stays on the screen.
+fn label_lines(label: &Label, width: f32) -> (Vec<Vec<Vec2>>, Vec2) {
+    let (mut lines, wide) = letters::write(&format!("{} {}", label.streak, t("in a row")));
+    let wide = wide * LABEL_SIZE;
+    let x = (label.pos.x - wide / 2.0).min(width - wide - 20.0).max(20.0);
+    // Above the buzzer, or below it if there is no room.
+    let above = label.pos.y - AROUND - 45.0;
+    let y = if above > 20.0 { above } else { label.pos.y + AROUND + 25.0 };
+    for p in lines.iter_mut().flatten() {
+        *p = *p * LABEL_SIZE + vec2(x, y);
+    }
+    (lines, vec2(x, y))
+}
+
 fn shadow(toy: &Toy) -> Vec2 {
     toy.ball() + vec2(0.0, toy.radius() * SHADOW_DROP)
 }
 
-/// Where the mouse can take hold of the ball: strips in the shape of a disc,
-/// each as x, y, width and height.
+/// Where the mouse can take hold of the ball or cut its rope: strips in the
+/// shape of discs, each as x, y, width and height.
 pub fn grip(toy: &Toy, scale: f32) -> Vec<[i32; 4]> {
-    const STRIP: f32 = 4.0;
+    /// The hand moves a little between letting go and cutting.
+    const UNSTEADY: f32 = 50.0;
     if toy.is_leaving() {
         return Vec::new();
     }
-    let (ball, radius) = (toy.ball() * scale, toy.radius() * scale);
+    let mut strips: Vec<_> = disc(toy.ball() * scale, toy.radius() * scale).collect();
+    if let Some(mouse) = toy.cut_from() {
+        strips.extend(disc(mouse * scale, (toy.radius() + UNSTEADY) * scale));
+    }
+    strips
+}
+
+fn disc(centre: Vec2, radius: f32) -> impl Iterator<Item = [i32; 4]> {
+    const STRIP: f32 = 4.0;
     let strips = (radius * 2.0 / STRIP).ceil() as usize;
-    (0..strips)
-        .map(|i| {
-            let y = -radius + i as f32 * STRIP;
-            let half = (radius * radius - (y + STRIP / 2.0).powi(2)).max(0.0).sqrt();
-            let (left, top) = ((ball.x - half).round(), (ball.y + y).round());
-            [left as i32, top as i32, (half * 2.0).round() as i32, STRIP as i32]
-        })
-        .collect()
+    (0..strips).map(move |i| {
+        let y = -radius + i as f32 * STRIP;
+        let half = (radius * radius - (y + STRIP / 2.0).powi(2)).max(0.0).sqrt();
+        let (left, top) = ((centre.x - half).round(), (centre.y + y).round());
+        [left as i32, top as i32, (half * 2.0).round() as i32, STRIP as i32]
+    })
 }
 
 pub fn clear(canvas: &mut [u8], stride: i32, area: Area) {
@@ -100,6 +158,29 @@ pub struct Painter {
 }
 
 impl Painter {
+    /// The ball, if there is one, and the game around it.
+    pub fn scene(
+        &mut self,
+        pixmap: &mut PixmapMut,
+        toy: Option<&Toy>,
+        course: &Course,
+        scale: f32,
+    ) {
+        let ts = Transform::from_scale(scale, scale);
+        if let Some(toy) = toy {
+            for buzzer in course.buzzers() {
+                paint_buzzer(pixmap, ts, buzzer);
+            }
+            self.paint(pixmap, toy, scale);
+        }
+        for piece in course.confetti() {
+            paint_piece(pixmap, ts, piece);
+        }
+        if let Some(label) = course.label() {
+            paint_label(pixmap, ts, &label, pixmap.width() as f32 / scale);
+        }
+    }
+
     pub fn paint(&mut self, pixmap: &mut PixmapMut, toy: &Toy, scale: f32) {
         let ts = Transform::from_scale(scale, scale);
         let r = toy.radius();
@@ -162,6 +243,90 @@ impl Painter {
         let shape = outline(design, radius).and_then(|p| p.transform(place));
         fill(pixmap, Transform::identity(), shape, gradient(light, radius * 1.6, stops));
     }
+}
+
+/// Like the ones in quiz shows, seen from the side.
+fn paint_buzzer(pixmap: &mut PixmapMut, ts: Transform, buzzer: &Buzzer) {
+    let size = buzzer.size();
+    if size <= 0.01 {
+        return;
+    }
+    // Drawn as if it looked up; 0, 0 is the middle of the button.
+    let (front, pos) = (buzzer.front, buzzer.pos);
+    let ts = ts.pre_concat(Transform::from_row(
+        -front.y * size,
+        front.x * size,
+        -front.x * size,
+        -front.y * size,
+        pos.x,
+        pos.y,
+    ));
+    if buzzer.is_lit() {
+        let middle = vec2(0.0, -6.0);
+        let stops = vec![
+            GradientStop::new(0.3, rgb(0xffe27a, 190)),
+            GradientStop::new(1.0, rgb(0xffe27a, 0)),
+        ];
+        fill(pixmap, ts, circle(middle, 44.0), gradient(middle, 44.0, stops));
+    }
+    let plain = |colour| Shader::SolidColor(rgb(colour, 255));
+    // The button, sunk into the housing by up to two thirds.
+    let sunk = buzzer.pushed() * 14.0;
+    let (dark, light) = if buzzer.is_lit() { (0xe07a00, 0xffd84a) } else { (0xa3141c, 0xf0383f) };
+    let dome = |grow: f32| {
+        let (half, top, base) = (BUTTON - 3.0 + grow, -20.0 - grow + sunk, 8.0);
+        let mut path = PathBuilder::new();
+        path.move_to(-half, base);
+        path.cubic_to(-half, top - 2.0, -half * 0.6, top, 0.0, top);
+        path.cubic_to(half * 0.6, top, half, top - 2.0, half, base);
+        path.close();
+        path.finish()
+    };
+    fill(pixmap, ts, dome(1.5), plain(0x3a0a0e));
+    fill(pixmap, ts, dome(0.0), plain(dark));
+    let shine = vec2(-7.0, -10.0 + sunk);
+    let stops =
+        vec![GradientStop::new(0.0, rgb(light, 255)), GradientStop::new(1.0, rgb(light, 0))];
+    fill(pixmap, ts, dome(0.0), gradient(shine, 26.0, stops));
+    let bar = |half: f32, top: f32, bottom: f32| {
+        tiny_skia::Rect::from_ltrb(-half, top, half, bottom).map(PathBuilder::from_rect)
+    };
+    fill(pixmap, ts, bar(38.0, 3.0, DEPTH), plain(0x1f2126));
+    fill(pixmap, ts, bar(36.0, 5.0, DEPTH - 2.0), plain(0xc9ccd3));
+    fill(pixmap, ts, bar(36.0, 5.0, 9.0), plain(0xf1f2f5));
+}
+
+fn paint_piece(pixmap: &mut PixmapMut, ts: Transform, piece: &Piece) {
+    let along = direction(piece.angle) * (piece.size.x / 2.0);
+    // Never quite edge on, or it would flicker.
+    let across = direction(piece.angle + PI / 2.0) * (piece.size.y / 2.0);
+    let across = across * piece.tilt.abs().max(0.25);
+    let mut path = PathBuilder::new();
+    let p = piece.pos;
+    for (i, c) in [along + across, along - across, (along + across) * -1.0, across - along]
+        .into_iter()
+        .enumerate()
+    {
+        let c = p + c;
+        if i == 0 { path.move_to(c.x, c.y) } else { path.line_to(c.x, c.y) }
+    }
+    path.close();
+    let alpha = (piece.alpha() * 255.0) as u8;
+    fill(pixmap, ts, path.finish(), Shader::SolidColor(rgb(piece.colour, alpha)));
+}
+
+fn paint_label(pixmap: &mut PixmapMut, ts: Transform, label: &Label, width: f32) {
+    let mut path = PathBuilder::new();
+    for stroke in label_lines(label, width).0 {
+        path.move_to(stroke[0].x, stroke[0].y);
+        for p in &stroke[1..] {
+            path.line_to(p.x, p.y);
+        }
+    }
+    let Some(path) = path.finish() else { return };
+    let alpha = label.alpha();
+    line(pixmap, ts, &path, LABEL_EDGE, rgb(0x23232b, (alpha * 230.0) as u8));
+    line(pixmap, ts, &path, LABEL_WIDTH, rgb(0xffffff, (alpha * 255.0) as u8));
 }
 
 /// A picture of a ball in usual RGBA, for buttons and the panel.
@@ -454,6 +619,100 @@ mod tests {
     }
 
     #[test]
+    fn the_game_stays_inside_its_areas_too() {
+        let (w, h) = (1900, 1100);
+        for (n, scale) in [1.0, 1.5].into_iter().enumerate() {
+            let set = Settings::DEFAULT;
+            let mut toy = Toy::new(w as f32 / scale, h as f32 / scale, set);
+            let mut course = Course::new(4 + n as u64);
+            course.new_ball(&toy);
+            assert_eq!(course.buzzers().count(), 2);
+            let mut painter = Painter::default();
+            let (mut confetti, mut labels) = (0, 0);
+            for frame in 0..2400 {
+                course.advance(Some(&mut toy), 1.0 / 60.0);
+                if frame % 120 == 59 {
+                    let aims = [0, 1].map(|i| course.aim(i).unwrap());
+                    if let Some((from, vel, _)) = aims.iter().find(|a| a.2.is_none()) {
+                        toy.shoot(*from, *vel);
+                    }
+                }
+                if frame % 11 != 0 {
+                    continue;
+                }
+                confetti += course.confetti().len();
+                labels += course.label().is_some() as u32;
+                let mut pixmap = Pixmap::new(w, h).unwrap();
+                painter.scene(&mut pixmap.as_mut(), Some(&toy), &course, scale);
+                for area in areas(Some(&toy), &course, scale, w as i32, h as i32) {
+                    clear(pixmap.data_mut(), w as i32 * 4, area);
+                }
+                assert!(pixmap.data().iter().all(|b| *b == 0), "frame {frame} at {scale}");
+            }
+            assert!(confetti > 0 && labels > 0, "{confetti} {labels}: nothing was tested");
+        }
+    }
+
+    /// The game for the README, see `preview`. LANG chooses the language.
+    #[test]
+    #[ignore]
+    fn game_pictures() {
+        let dir = std::env::var("PREVIEW_DIR").unwrap();
+        let mut toy = Toy::new(1200.0, 640.0, Settings { rope_length: 200.0, ..Settings::DEFAULT });
+        let mut course = Course::new(12);
+        course.new_ball(&toy);
+        let (mut shown, mut lit_for) = (0, 0);
+        for frame in 0..9000 {
+            course.advance(Some(&mut toy), 1.0 / 60.0);
+            if frame % 240 == 59
+                && let Some((from, vel, _)) =
+                    (0..2).filter_map(|i| course.aim(i)).find(|a| a.2.is_none())
+            {
+                toy.shoot(from, vel);
+            }
+            let lit = course.buzzers().any(Buzzer::is_lit) && course.label().is_some();
+            lit_for = if lit { lit_for + 1 } else { 0 };
+            if shown < 4 && lit_for == 50 {
+                let mut cell = Pixmap::new(1800, 960).unwrap();
+                Painter::default().scene(&mut cell.as_mut(), Some(&toy), &course, 1.5);
+                for p in cell.data_mut().as_chunks_mut::<4>().0 {
+                    p.swap(0, 2);
+                }
+                let mut scene = backdrop(1800, 960);
+                let (plain, ts) = (PixmapPaint::default(), Transform::identity());
+                scene.draw_pixmap(0, 0, cell.as_ref(), &plain, ts, None);
+                scene.save_png(format!("{dir}/game-{shown}.png")).unwrap();
+                shown += 1;
+            }
+        }
+    }
+
+    #[test]
+    fn after_a_shot_the_rope_can_be_cut_from_where_the_mouse_is() {
+        let mut toy = Toy::new(1975.0, 1170.0, Settings::DEFAULT);
+        let under = |toy: &Toy, p: Vec2| {
+            grip(toy, 1.0).iter().any(|[x, y, w, h]| {
+                let (px, py) = (p.x as i32, p.y as i32);
+                (*x..x + w).contains(&px) && (*y..y + h).contains(&py)
+            })
+        };
+        let mouse = vec2(500.0, 700.0);
+        assert!(!under(&toy, mouse));
+        toy.shoot(mouse, vec2(0.0, 0.0));
+        toy.advance(0.05);
+        for _ in 0..10 {
+            toy.advance(0.05);
+        }
+        assert!((toy.ball() - mouse).length() > 200.0, "the ball is far away");
+        assert!(under(&toy, mouse) && under(&toy, mouse + vec2(60.0, 0.0)));
+        assert!(!under(&toy, mouse + vec2(120.0, 0.0)));
+        for _ in 0..50 {
+            toy.advance(0.05);
+        }
+        assert!(!under(&toy, mouse), "the click belongs to the windows again");
+    }
+
+    #[test]
     fn every_design_has_its_own_picture() {
         let all: Vec<_> = Design::ALL.iter().map(|d| picture(*d, 64).unwrap()).collect();
         for (i, a) in all.iter().enumerate() {
@@ -464,15 +723,13 @@ mod tests {
         assert!(p.red() > p.blue());
     }
 
-    /// The picture for the README, see `preview`.
-    #[test]
-    #[ignore]
-    fn screenshot() {
-        let dir = std::env::var("PREVIEW_DIR").unwrap();
-        let mut scene = Pixmap::new(1800, 900).unwrap();
+    /// Something like a wallpaper.
+    fn backdrop(width: u32, height: u32) -> Pixmap {
+        let mut scene = Pixmap::new(width, height).unwrap();
+        let (w, h) = (width as f32, height as f32);
         let back = tiny_skia::LinearGradient::new(
             Point::from_xy(0.0, 0.0),
-            Point::from_xy(1800.0, 900.0),
+            Point::from_xy(w, h),
             vec![
                 GradientStop::new(0.0, Color::from_rgba8(43, 88, 118, 255)),
                 GradientStop::new(1.0, Color::from_rgba8(118, 92, 140, 255)),
@@ -480,8 +737,17 @@ mod tests {
             SpreadMode::Pad,
             Transform::identity(),
         );
-        let all = tiny_skia::Rect::from_xywh(0.0, 0.0, 1800.0, 900.0).unwrap();
+        let all = tiny_skia::Rect::from_xywh(0.0, 0.0, w, h).unwrap();
         scene.fill_rect(all, &paint(back.unwrap()), Transform::identity(), None);
+        scene
+    }
+
+    /// The picture for the README, see `preview`.
+    #[test]
+    #[ignore]
+    fn screenshot() {
+        let dir = std::env::var("PREVIEW_DIR").unwrap();
+        let mut scene = backdrop(1800, 900);
         // Place of the rope and its length for every design.
         let places = [
             (70.0, 230.0),
@@ -495,7 +761,7 @@ mod tests {
             (780.0, 150.0),
         ];
         for (design, (x, rope_length)) in Design::ALL.into_iter().zip(places) {
-            let set = Settings { design, rope_length, ..Settings::DEFAULT };
+            let set = Settings { design, rope_length, buzzers: false, ..Settings::DEFAULT };
             let mut toy = Toy::new(400.0, 450.0, set);
             for _ in 0..3600 {
                 toy.advance(1.0 / 60.0);
@@ -517,7 +783,7 @@ mod tests {
     #[ignore]
     fn yo_yo_film() {
         let dir = std::env::var("PREVIEW_DIR").unwrap();
-        let set = Settings { design: Design::YoYo, ..Settings::DEFAULT };
+        let set = Settings { design: Design::YoYo, buzzers: false, ..Settings::DEFAULT };
         let mut toy = Toy::new(500.0, 420.0, set);
         for _ in 0..3600 {
             toy.advance(1.0 / 60.0);

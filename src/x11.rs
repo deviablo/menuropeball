@@ -135,7 +135,7 @@ struct App {
     place: Area,
     canvas: Vec<u8>,
     /// What was painted last.
-    shown: Area,
+    shown: Vec<Area>,
     /// None while the ball is at rest.
     next_frame: Option<Instant>,
     exit: bool,
@@ -195,7 +195,7 @@ impl App {
             scale,
             place: Area::default(),
             canvas: Vec::new(),
-            shown: Area::default(),
+            shown: Vec::new(),
             next_frame: None,
             exit: false,
         };
@@ -236,7 +236,7 @@ impl App {
         }
         self.place = place;
         self.canvas = vec![0; place.width as usize * place.height as usize * 4];
-        self.shown = Area { x: 0, y: 0, ..place }; // clears all of it
+        self.shown = vec![Area { x: 0, y: 0, ..place }]; // clears all of it
         let shape = ConfigureWindowAux::new()
             .x(place.x)
             .y(place.y)
@@ -262,15 +262,21 @@ impl App {
             return Ok(());
         }
         let toy = self.game.toy.as_ref();
-        let area = toy.map(|t| draw::area(t, self.scale, width, height)).unwrap_or_default();
-        draw::clear(&mut self.canvas, width * 4, self.shown);
-        if let Some(toy) = toy {
-            let mut pixmap = PixmapMut::from_bytes(&mut self.canvas, width as u32, height as u32)
-                .ok_or("screen has no size")?;
-            self.painter.paint(&mut pixmap, toy, self.scale);
+        let course = &self.game.course;
+        let areas = draw::areas(toy, course, self.scale, width, height);
+        for old in &self.shown {
+            draw::clear(&mut self.canvas, width * 4, *old);
         }
-        let old = std::mem::replace(&mut self.shown, area);
-        self.send(old.with(area))?;
+        let mut pixmap = PixmapMut::from_bytes(&mut self.canvas, width as u32, height as u32)
+            .ok_or("screen has no size")?;
+        self.painter.scene(&mut pixmap, toy, course, self.scale);
+        let old = std::mem::replace(&mut self.shown, areas);
+        // The ball in one go with the place it came from, or it would flicker.
+        let first = |areas: &[Area]| areas.first().copied().unwrap_or_default();
+        self.send(first(&old).with(first(&self.shown)))?;
+        for area in old.iter().skip(1).chain(self.shown.iter().skip(1)) {
+            self.send(*area)?;
+        }
         self.set_grip()
     }
 

@@ -143,6 +143,7 @@ struct Window {
     rope_stiffness: gtk::Scale,
     rope_colour: gtk::ColorDialogButton,
     rope_rows: Vec<adw::ActionRow>,
+    buzzers: adw::SwitchRow,
     autostart: adw::SwitchRow,
     toasts: adw::ToastOverlay,
     /// So that a failure is only reported once.
@@ -205,10 +206,15 @@ impl Window {
 
         let general = adw::PreferencesGroup::builder().title(t("General")).build();
         let start = adw::SwitchRow::builder().title(t("Start after signing in")).build();
+        let buzzers = adw::SwitchRow::builder()
+            .title(t("Buzzers"))
+            .subtitle(t("Hit them with the ball for some confetti"))
+            .build();
+        general.add(&buzzers);
         general.add(&start);
 
         let defaults = gtk::Button::builder().label(t("Restore defaults")).hexpand(true).build();
-        let quit = gtk::Button::builder().label(t("Quit application")).hexpand(true).build();
+        let quit = gtk::Button::builder().label(t("Quit")).hexpand(true).build();
         let buttons = gtk::Box::builder().spacing(12).homogeneous(true).build();
         buttons.append(&defaults);
         buttons.append(&quit);
@@ -256,6 +262,7 @@ impl Window {
             rope_stiffness,
             rope_colour,
             rope_rows,
+            buzzers,
             autostart: start,
             toasts,
             failed: RefCell::new(None),
@@ -305,6 +312,8 @@ impl Window {
             w.show_rope_rows();
         });
         let w = self.clone();
+        self.buzzers.connect_active_notify(move |row| w.change(|s| s.buzzers = row.is_active()));
+        let w = self.clone();
         self.rope_colour.connect_rgba_notify(move |b| w.change(|s| s.rope_colour = hex(b.rgba())));
         let w = self.clone();
         self.autostart.connect_active_notify(move |row| {
@@ -326,6 +335,7 @@ impl Window {
         self.rope_length.set_value(s.rope_length as f64);
         self.rope_stiffness.set_value(s.rope_stiffness as f64);
         self.rope_colour.set_rgba(&rgba(s.rope_colour));
+        self.buzzers.set_active(s.buzzers);
         self.autostart.set_active(autostart::is_enabled());
         self.show_rope_rows();
         self.filling.set(false);
@@ -335,6 +345,8 @@ impl Window {
         for row in &self.rope_rows {
             row.set_sensitive(self.roped.is_active());
         }
+        // Without a rope there is nothing to shoot with.
+        self.buzzers.set_sensitive(self.roped.is_active());
     }
 
     /// From a control to the settings and on to the ball.

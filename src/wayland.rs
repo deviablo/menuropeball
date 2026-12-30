@@ -128,10 +128,10 @@ struct Screen {
     pool: SlotPool,
     width: i32,
     height: i32,
-    /// Each with the area that was painted into it last.
-    buffers: Vec<(Buffer, Option<Area>)>,
+    /// Each with the areas that were painted into it last.
+    buffers: Vec<(Buffer, Vec<Area>)>,
     /// What the desktop is showing right now.
-    shown: Option<Area>,
+    shown: Option<Vec<Area>>,
 }
 
 impl Screen {
@@ -157,7 +157,7 @@ impl Screen {
             wl_shm::Format::Argb8888,
         )?;
         canvas.fill(0);
-        self.buffers.push((buffer, None));
+        self.buffers.push((buffer, Vec::new()));
         Ok(Some(self.buffers.len() - 1))
     }
 }
@@ -279,22 +279,20 @@ impl App {
         let surface = place.layer.wl_surface();
         let free = screen.free_buffer()?;
         if let Some(i) = free {
-            let area = toy.map(|t| draw::area(t, self.scale, width, height));
-            let area = area.unwrap_or_default(); // hidden: nothing to see
+            let course = &self.game.course;
+            let areas = draw::areas(toy, course, self.scale, width, height);
             let (buffer, painted) = &mut screen.buffers[i];
             let canvas = buffer.canvas(&mut screen.pool).ok_or("buffer is in use")?;
-            if let Some(old) = painted.replace(area) {
+            for old in std::mem::replace(painted, areas.clone()) {
                 draw::clear(canvas, width * 4, old);
             }
             let mut pixmap = PixmapMut::from_bytes(canvas, width as u32, height as u32)
                 .ok_or("screen has no size")?;
-            if let Some(toy) = toy {
-                self.painter.paint(&mut pixmap, toy, self.scale);
-            }
+            self.painter.scene(&mut pixmap, toy, course, self.scale);
 
-            match screen.shown.replace(area) {
+            match screen.shown.replace(areas.clone()) {
                 Some(old) => {
-                    for a in [old, area] {
+                    for a in old.into_iter().chain(areas) {
                         surface.damage_buffer(a.x, a.y, a.width, a.height);
                     }
                 }

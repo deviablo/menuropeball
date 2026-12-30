@@ -74,6 +74,8 @@ pub struct Settings {
     pub rope_stiffness: f32,
     /// 0xRRGGBB
     pub rope_colour: u32,
+    /// Whether there is something to aim at.
+    pub buzzers: bool,
 }
 
 impl Settings {
@@ -88,6 +90,7 @@ impl Settings {
         rope_length: 240.0,
         rope_stiffness: 0.38,
         rope_colour: 0xd9b07a,
+        buzzers: true,
     };
 
     /// Missing or broken lines simply mean the default.
@@ -105,6 +108,7 @@ impl Settings {
                     s.design = known.unwrap_or(s.design);
                 }
                 "bounce_factor" => s.bounce = number(v, Self::BOUNCE, s.bounce),
+                "buzzers" => s.buzzers = v.parse().unwrap_or(s.buzzers),
                 "roped" => s.roped = v.parse().unwrap_or(s.roped),
                 "rope_length" => s.rope_length = number(v, Self::ROPE_LENGTH, s.rope_length),
                 "rope_stiffness" => {
@@ -123,13 +127,14 @@ impl Settings {
 
     pub fn to_text(&self) -> String {
         format!(
-            "design = {}\nbounce_factor = {}\nroped = {}\nrope_length = {}\nrope_stiffness = {}\nrope_colour = #{:06x}\n",
+            "design = {}\nbounce_factor = {}\nroped = {}\nrope_length = {}\nrope_stiffness = {}\nrope_colour = #{:06x}\nbuzzers = {}\n",
             self.design.id(),
             self.bounce,
             self.roped,
             self.rope_length,
             self.rope_stiffness,
             self.rope_colour,
+            self.buzzers,
         )
     }
 
@@ -173,6 +178,7 @@ mod tests {
                 rope_length: 333.0,
                 rope_stiffness: 0.75,
                 rope_colour: 0x00ff7f,
+                buzzers: false,
             };
             assert_eq!(Settings::parse(&s.to_text()), s);
         }

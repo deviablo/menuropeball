@@ -3,7 +3,7 @@
 //! by its own spin, a little less high every time. A tap gives it the tug with
 //! which a hand keeps it going.
 
-use super::{GRAVITY, SLOW_DRAG, STEP, Toy, Vec2, vec2};
+use super::{GRAVITY, SHOT_WAY, SLOW_DRAG, STEP, Toy, Vec2, vec2};
 
 /// Most of the weight goes into turning it, so it falls slowly.
 const PULL: f32 = 0.28;
@@ -15,6 +15,8 @@ const SWING_DRAG: f32 = 0.9;
 /// How fast a string is wound up that is suddenly too long.
 const REEL_IN: f32 = 1500.0;
 const FASTEST: f32 = 1800.0;
+/// In the game it shoots up its string when it was pulled and let go.
+const SHOOTS_UP: f32 = 1000.0;
 
 /// A press this short that hardly moves is a tap.
 const TAP_TIME: f64 = 0.25;
@@ -57,7 +59,15 @@ impl Toy {
     pub(super) fn within_string(&self, p: Vec2) -> Vec2 {
         let away = p - self.anchor;
         let (dist, whole) = (away.length(), self.whole_string());
-        if dist > whole { self.anchor + away * (whole / dist) } else { p }
+        if dist <= whole {
+            return p;
+        }
+        let (p, r) = (self.anchor + away * (whole / dist), self.body.radius);
+        if p.y >= r || whole <= r {
+            return p;
+        }
+        // Along the upper edge of the screen.
+        self.anchor + vec2((whole * whole - r * r).sqrt() * away.x.signum(), r)
     }
 
     /// `pressed` is how long it was held, `way` how far the mouse went.
@@ -69,6 +79,8 @@ impl Toy {
         self.spool.speed = if pressed < TAP_TIME && way < TAP_WAY {
             // The tug: just enough to come up to the hand.
             -(2.0 * GRAVITY * PULL * (dist - self.wound_up()).max(0.0)).sqrt()
+        } else if self.set.buzzers && way >= SHOT_WAY && speed.abs() < 300.0 {
+            -SHOOTS_UP
         } else {
             speed.clamp(-FASTEST, FASTEST)
         };
@@ -100,6 +112,7 @@ impl Toy {
             self.pos = self.inside(goal);
             if self.pos.x != goal.x {
                 swing *= -self.body.bounce;
+                self.bumps += 1;
             }
             self.vel = along * self.spool.speed + across * swing;
 
@@ -164,7 +177,7 @@ mod tests {
     const FRAME: f32 = 1.0 / 60.0;
 
     fn new() -> Toy {
-        Toy::new(W, H, Settings { design: Design::YoYo, ..Settings::DEFAULT })
+        Toy::new(W, H, Settings { design: Design::YoYo, buzzers: false, ..Settings::DEFAULT })
     }
 
     /// Returns the highest and lowest place on the way.
@@ -265,7 +278,8 @@ mod tests {
 
     #[test]
     fn a_ball_from_the_floor_is_reeled_in() {
-        let set = Settings { design: Design::YoYo, roped: false, ..Settings::DEFAULT };
+        let set =
+            Settings { design: Design::YoYo, roped: false, buzzers: false, ..Settings::DEFAULT };
         let mut toy = Toy::new(W, H, set);
         for _ in 0..600 {
             toy.advance(FRAME);

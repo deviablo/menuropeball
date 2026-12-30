@@ -8,8 +8,8 @@ A ball on a rope that hangs over your Linux desktop. Drag it, swing it, throw it
 
 | Your system | File |
 | --- | --- |
-| Ubuntu, Pop!_OS, Debian | **[Download .deb](https://github.com/deviablo/menuropeball/releases/download/v1.1.2/menuropeball_1.1.2_amd64.deb)** |
-| Fedora, openSUSE | **[Download .rpm](https://github.com/deviablo/menuropeball/releases/download/v1.1.2/menuropeball-1.1.2-1.x86_64.rpm)** |
+| Ubuntu, Pop!_OS, Debian | **[Download .deb](https://github.com/deviablo/menuropeball/releases/download/v1.2.0/menuropeball_1.2.0_amd64.deb)** |
+| Fedora, openSUSE | **[Download .rpm](https://github.com/deviablo/menuropeball/releases/download/v1.2.0/menuropeball-1.2.0-1.x86_64.rpm)** |
 
 Runs on COSMIC, GNOME, KDE Plasma, Sway and Hyprland, and on X11 desktops with transparent windows, such as Cinnamon and Xfce. Tried on COSMIC and with the window manager of GNOME 50; reports from other desktops are [welcome](https://github.com/deviablo/menuropeball/issues).
 
@@ -21,9 +21,23 @@ Not sure how to go on? See [Installing](#installing).
 
 - **Left mouse button:** hold the ball, drag it and let go to throw it.
 - **Right mouse button on the ball:** cuts the rope. The ball drops and rolls out of the screen.
-- **Icon in the panel:** a click hides the ball or shows it again, also one that rolled away. The right button opens a menu: settings, update, quit application.
+- **Icon in the panel:** a click hides the ball or shows it again, also one that rolled away. The right button opens a menu: settings, check for updates, quit.
 
 Clicks next to the ball go to the windows below. Without a panel for icons, start the program again: that brings the ball back or opens the settings.
+
+## The buzzers
+
+![Hitting a buzzer](data/screenshots/game.png)
+
+Two red buzzers sit on two different edges of the screen: top, bottom, left or right. Pull the ball back until the rope is taut, aim and let go. A hit makes confetti rain, and the buzzer moves on to another place.
+
+- For edges beyond the reach of the rope, cut it with a right click while the ball is flying. Leave the mouse where you let go, there is no need to click on the ball. If you hit, the confetti is golden. A new ball comes by itself, also after a miss.
+- Some places are much harder than others, but the ball can get to every one of them.
+- Only a real shot counts. Pushing the ball against a buzzer by hand does not.
+- Hits in a row are counted; a shot that misses ends the streak.
+- Both buzzers with one shot: three times as much confetti.
+
+With the buzzers the ball hangs in the middle of the screen, without them farther to the right. You can switch them off in the settings.
 
 ## The toys
 
@@ -43,7 +57,7 @@ Each has its own size and its own physics.
 
 <img src="data/screenshots/settings.png" alt="Settings" width="360">
 
-In the settings you also choose bounce, length, stiffness and colour of the rope, whether there is a rope at all, and whether the ball starts after signing in. Everything takes effect at once. In English and German.
+In the settings you also choose bounce, length, stiffness and colour of the rope, whether there is a rope at all, whether there are buzzers, and whether the ball starts after signing in. Everything takes effect at once. In English and German.
 
 ## Installing
 
@@ -53,9 +67,9 @@ Requires GTK 4.14 and libadwaita 1.5, for example Ubuntu 24.04, Debian 13, Fedor
 2. Open the file with a double click and choose “Install”. If that does not work, open a terminal and run the command for your system:
 
 ```sh
-sudo apt install ~/Downloads/menuropeball_1.1.2_amd64.deb        # Ubuntu, Pop!_OS, Debian
-sudo dnf install ~/Downloads/menuropeball-1.1.2-1.x86_64.rpm     # Fedora
-sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.1.2-1.x86_64.rpm  # openSUSE
+sudo apt install ~/Downloads/menuropeball_1.2.0_amd64.deb        # Ubuntu, Pop!_OS, Debian
+sudo dnf install ~/Downloads/menuropeball-1.2.0-1.x86_64.rpm     # Fedora
+sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.2.0-1.x86_64.rpm  # openSUSE
 ```
 
 3. Open “Ropeball” from the app menu.
@@ -73,7 +87,7 @@ To remove it: `sudo apt remove menuropeball`, or the same with `dnf` or `zypper`
 
 ## Privacy
 
-The app collects nothing. It only goes online when you choose “Update”: then it asks GitHub for the number of the newest version. It does not download or install anything. Your settings are in `~/.config/menuropeball/settings.conf`.
+The app collects nothing. It only goes online when you choose “Check for updates”: then it asks GitHub for the number of the newest version. It does not download or install anything. Your settings are in `~/.config/menuropeball/settings.conf`.
 
 ## Building
 
