@@ -8,8 +8,8 @@ A ball on a rope that hangs over your Linux desktop. Drag it, swing it, throw it
 
 | Your system | File |
 | --- | --- |
-| Ubuntu, Pop!_OS, Debian | **[Download .deb](https://github.com/deviablo/menuropeball/releases/download/v1.1.1/menuropeball_1.1.1_amd64.deb)** |
-| Fedora, openSUSE | **[Download .rpm](https://github.com/deviablo/menuropeball/releases/download/v1.1.1/menuropeball-1.1.1-1.x86_64.rpm)** |
+| Ubuntu, Pop!_OS, Debian | **[Download .deb](https://github.com/deviablo/menuropeball/releases/download/v1.1.2/menuropeball_1.1.2_amd64.deb)** |
+| Fedora, openSUSE | **[Download .rpm](https://github.com/deviablo/menuropeball/releases/download/v1.1.2/menuropeball-1.1.2-1.x86_64.rpm)** |
 
 Runs on COSMIC, GNOME, KDE Plasma, Sway and Hyprland, and on X11 desktops with transparent windows, such as Cinnamon and Xfce. Tried on COSMIC and with the window manager of GNOME 50; reports from other desktops are [welcome](https://github.com/deviablo/menuropeball/issues).
 
@@ -21,7 +21,7 @@ Not sure how to go on? See [Installing](#installing).
 
 - **Left mouse button:** hold the ball, drag it and let go to throw it.
 - **Right mouse button on the ball:** cuts the rope. The ball drops and rolls out of the screen.
-- **Icon in the panel:** a click hides the ball or shows it again, also one that rolled away. The right button opens a menu: settings, quit application.
+- **Icon in the panel:** a click hides the ball or shows it again, also one that rolled away. The right button opens a menu: settings, update, quit application.
 
 Clicks next to the ball go to the windows below. Without a panel for icons, start the program again: that brings the ball back or opens the settings.
 
@@ -53,9 +53,9 @@ Requires GTK 4.14 and libadwaita 1.5, for example Ubuntu 24.04, Debian 13, Fedor
 2. Open the file with a double click and choose “Install”. If that does not work, open a terminal and run the command for your system:
 
 ```sh
-sudo apt install ~/Downloads/menuropeball_1.1.1_amd64.deb        # Ubuntu, Pop!_OS, Debian
-sudo dnf install ~/Downloads/menuropeball-1.1.1-1.x86_64.rpm     # Fedora
-sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.1.1-1.x86_64.rpm  # openSUSE
+sudo apt install ~/Downloads/menuropeball_1.1.2_amd64.deb        # Ubuntu, Pop!_OS, Debian
+sudo dnf install ~/Downloads/menuropeball-1.1.2-1.x86_64.rpm     # Fedora
+sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.1.2-1.x86_64.rpm  # openSUSE
 ```
 
 3. Open “Ropeball” from the app menu.
@@ -73,7 +73,7 @@ To remove it: `sudo apt remove menuropeball`, or the same with `dnf` or `zypper`
 
 ## Privacy
 
-The app does not use the network and collects nothing. Your settings are in `~/.config/menuropeball/settings.conf`.
+The app collects nothing. It only goes online when you choose “Update”: then it asks GitHub for the number of the newest version. It does not download or install anything. Your settings are in `~/.config/menuropeball/settings.conf`.
 
 ## Building
 

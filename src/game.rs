@@ -2,6 +2,7 @@
 //! in the panel and the wishes that come from outside.
 
 use crate::tray;
+use ropeball::UPDATE;
 use ropeball::autostart;
 use ropeball::control::{self, Word};
 use ropeball::physics::Toy;
@@ -17,6 +18,8 @@ pub enum Wish {
     Toggle,
     /// With the token that lets the window come to the front.
     OpenSettings(Option<String>),
+    /// The same, but for the window that looks for a newer version.
+    LookForUpdates(Option<String>),
     Reload,
     Again,
     Quit,
@@ -74,6 +77,7 @@ impl Game {
                 }
             }
             Wish::OpenSettings(token) => open_settings(token, &[]),
+            Wish::LookForUpdates(token) => open_settings(token, &[UPDATE]),
             Wish::Again if self.toy.is_none() => self.show(),
             Wish::Again => open_settings(None, &[]),
             Wish::Quit => return false,

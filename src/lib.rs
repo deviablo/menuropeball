@@ -12,3 +12,6 @@ pub const APP_ID: &str = "io.github.deviablo.menuropeball";
 
 /// Makes the settings program only say that this desktop cannot show the ball.
 pub const SORRY: &str = "--sorry";
+
+/// Makes the settings program look for a newer version instead.
+pub const UPDATE: &str = "--update";

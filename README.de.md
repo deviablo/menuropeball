@@ -8,8 +8,8 @@ Ein Ball am Seil, der über deinem Linux-Desktop hängt. Zieh ihn, schwing ihn, 
 
 | Dein System | Datei |
 | --- | --- |
-| Ubuntu, Pop!_OS, Debian | **[.deb herunterladen](https://github.com/deviablo/menuropeball/releases/download/v1.1.1/menuropeball_1.1.1_amd64.deb)** |
-| Fedora, openSUSE | **[.rpm herunterladen](https://github.com/deviablo/menuropeball/releases/download/v1.1.1/menuropeball-1.1.1-1.x86_64.rpm)** |
+| Ubuntu, Pop!_OS, Debian | **[.deb herunterladen](https://github.com/deviablo/menuropeball/releases/download/v1.1.2/menuropeball_1.1.2_amd64.deb)** |
+| Fedora, openSUSE | **[.rpm herunterladen](https://github.com/deviablo/menuropeball/releases/download/v1.1.2/menuropeball-1.1.2-1.x86_64.rpm)** |
 
 Läuft unter COSMIC, GNOME, KDE Plasma, Sway und Hyprland sowie auf X11-Desktops mit durchsichtigen Fenstern, zum Beispiel Cinnamon und Xfce. Ausprobiert ist es unter COSMIC und mit dem Fenstermanager von GNOME 50. Rückmeldungen zu anderen Desktops sind [willkommen](https://github.com/deviablo/menuropeball/issues).
 
@@ -21,7 +21,7 @@ Du weißt nicht, wie es weitergeht? Siehe [Installieren](#installieren).
 
 - **Linke Maustaste:** Ball festhalten, ziehen und zum Werfen loslassen.
 - **Rechte Maustaste auf den Ball:** schneidet das Seil durch. Der Ball fällt und rollt aus dem Bildschirm.
-- **Symbol in der Leiste:** Ein Klick blendet den Ball aus und wieder ein, auch einen weggerollten. Die rechte Maustaste öffnet ein Menü: Einstellungen, Anwendung beenden.
+- **Symbol in der Leiste:** Ein Klick blendet den Ball aus und wieder ein, auch einen weggerollten. Die rechte Maustaste öffnet ein Menü: Einstellungen, Update, Anwendung beenden.
 
 Klicks neben den Ball gehen an die Fenster darunter. Gibt es keine Leiste für Symbole, starte das Programm noch einmal: Dann kommt der Ball zurück, oder die Einstellungen öffnen sich.
 
@@ -53,9 +53,9 @@ Benötigt GTK 4.14 und libadwaita 1.5, also zum Beispiel Ubuntu 24.04, Debian 13
 2. Öffne die Datei mit einem Doppelklick und wähle „Installieren“. Klappt das nicht, öffne ein Terminal und führe den Befehl für dein System aus:
 
 ```sh
-sudo apt install ~/Downloads/menuropeball_1.1.1_amd64.deb        # Ubuntu, Pop!_OS, Debian
-sudo dnf install ~/Downloads/menuropeball-1.1.1-1.x86_64.rpm     # Fedora
-sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.1.1-1.x86_64.rpm  # openSUSE
+sudo apt install ~/Downloads/menuropeball_1.1.2_amd64.deb        # Ubuntu, Pop!_OS, Debian
+sudo dnf install ~/Downloads/menuropeball-1.1.2-1.x86_64.rpm     # Fedora
+sudo zypper install --allow-unsigned-rpm ~/Downloads/menuropeball-1.1.2-1.x86_64.rpm  # openSUSE
 ```
 
 3. Öffne „Ropeball“ im App-Menü.
@@ -73,7 +73,7 @@ Zum Entfernen: `sudo apt remove menuropeball`, mit `dnf` oder `zypper` genauso.
 
 ## Datenschutz
 
-Die App benutzt kein Netzwerk und sammelt nichts. Deine Einstellungen stehen in `~/.config/menuropeball/settings.conf`.
+Die App sammelt nichts. Sie geht nur ins Internet, wenn du „Update“ wählst: Dann fragt sie GitHub nach der Nummer der neuesten Version. Sie lädt und installiert nichts. Deine Einstellungen stehen in `~/.config/menuropeball/settings.conf`.
 
 ## Selbst bauen
 

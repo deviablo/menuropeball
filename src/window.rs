@@ -1,18 +1,23 @@
 //! The settings window, a small program of its own: the ball does not need
 //! GTK, and most of the time nobody needs this window.
 
+mod update;
+
 use adw::prelude::*;
-use gtk::{gdk, glib};
+use gtk::{gdk, gio, glib};
 use ropeball::control::{self, Word};
 use ropeball::settings::{Design, Settings};
-use ropeball::{APP_ID, SORRY, autostart, draw, words::t};
+use ropeball::{APP_ID, SORRY, UPDATE, autostart, draw, words::t};
 use std::cell::{Cell, RefCell};
 use std::ops::RangeInclusive;
 use std::rc::Rc;
 
 fn main() -> glib::ExitCode {
-    let sorry = std::env::args().any(|a| a == SORRY);
-    let app = adw::Application::builder().application_id(format!("{APP_ID}-settings")).build();
+    // A second start hands its arguments to the first and ends.
+    let app = adw::Application::builder()
+        .application_id(format!("{APP_ID}-settings"))
+        .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)
+        .build();
     app.connect_startup(|_| {
         let css = gtk::CssProvider::new();
         css.load_from_string(".design:checked { box-shadow: inset 0 0 0 2px @accent_bg_color; }");
@@ -21,29 +26,105 @@ fn main() -> glib::ExitCode {
             gtk::style_context_add_provider_for_display(&display, &css, priority);
         }
     });
-    app.connect_activate(move |app| match app.active_window() {
-        Some(window) => window.present(),
-        None if sorry => say_sorry(app),
-        None => Window::open(app),
+    app.connect_command_line(|app, line| {
+        let arguments = line.arguments();
+        let wanted = |word| arguments.iter().any(|a| a.to_str() == Some(word));
+        let (name, open): (_, fn(&adw::Application) -> adw::ApplicationWindow) = if wanted(UPDATE) {
+            ("update", look_for_updates)
+        } else if wanted(SORRY) {
+            ("sorry", say_sorry)
+        } else {
+            ("settings", Window::open)
+        };
+        let window = app.windows().into_iter().find(|w| w.widget_name() == name);
+        let window = window.unwrap_or_else(|| {
+            let window = open(app);
+            window.set_widget_name(name);
+            window.upcast()
+        });
+        window.present();
+        glib::ExitCode::SUCCESS
     });
-    app.run_with_args::<&str>(&[])
+    app.run()
 }
 
-fn say_sorry(app: &adw::Application) {
+fn say_sorry(app: &adw::Application) -> adw::ApplicationWindow {
     let text = gtk::Label::builder()
         .label(t("Ropeball cannot be shown on this desktop. It runs on COSMIC, KDE Plasma, Sway, Hyprland and GNOME, and on X11 desktops with transparent windows."))
         .wrap(true)
         .max_width_chars(45)
-        .margin_top(MARGIN)
-        .margin_bottom(MARGIN)
-        .margin_start(MARGIN)
-        .margin_end(MARGIN)
         .build();
+    small_window(app, &text)
+}
+
+fn small_window(app: &adw::Application, content: &impl IsA<gtk::Widget>) -> adw::ApplicationWindow {
+    content.set_margin_top(MARGIN);
+    content.set_margin_bottom(MARGIN);
+    content.set_margin_start(MARGIN);
+    content.set_margin_end(MARGIN);
     let view = adw::ToolbarView::new();
     view.add_top_bar(&adw::HeaderBar::builder().decoration_layout(":close").build());
-    view.set_content(Some(&text));
+    view.set_content(Some(content));
     let window = adw::ApplicationWindow::builder().application(app).title("Ropeball");
-    window.resizable(false).content(&view).build().present();
+    window.resizable(false).content(&view).build()
+}
+
+/// Says whether there is a newer version. Getting it is up to the user.
+fn look_for_updates(app: &adw::Application) -> adw::ApplicationWindow {
+    let heading = gtk::Label::builder().label(t("Looking for updates …")).build();
+    heading.add_css_class("title-3");
+    let details = gtk::Label::builder()
+        .label(format!("{}{}", t("Installed version: "), update::VERSION))
+        .justify(gtk::Justification::Center)
+        .build();
+    let github = gtk::Button::builder()
+        .label(t("Open on GitHub"))
+        .halign(gtk::Align::Center)
+        .margin_top(12)
+        .visible(false)
+        .build();
+    let content = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(6)
+        .valign(gtk::Align::Center)
+        .width_request(300)
+        .build();
+    content.append(&heading);
+    content.append(&details);
+    content.append(&github);
+    let window = small_window(app, &content);
+
+    let parent = window.downgrade();
+    github.connect_clicked(move |_| {
+        let closing = parent.clone();
+        gtk::UriLauncher::new(update::PROJECT).launch(
+            parent.upgrade().as_ref(),
+            gio::Cancellable::NONE,
+            move |result| match result {
+                Ok(()) => closing.upgrade().iter().for_each(|w| w.close()),
+                Err(error) => eprintln!("MenuRopeBall: no browser ({error})"),
+            },
+        );
+    });
+    glib::spawn_future_local(async move {
+        let result = gio::spawn_blocking(update::look).await;
+        let result = result.unwrap_or_else(|_| Err("the search broke off".into()));
+        match result {
+            Ok(None) => heading.set_label(t("Ropeball is up to date")),
+            Ok(Some(newest)) => {
+                heading.set_label(t("Update available"));
+                let installed = details.label();
+                details.set_label(&format!("{}{newest}\n{installed}", t("New version: ")));
+                github.set_visible(true);
+            }
+            Err(error) => {
+                eprintln!("MenuRopeBall: no answer about updates ({error})");
+                heading.set_label(t("Could not check for updates"));
+                details.set_label(t("Is this computer online?"));
+            }
+        }
+    });
+    window
 }
 
 /// The same on all sides of the window and between its parts.
@@ -69,7 +150,7 @@ struct Window {
 }
 
 impl Window {
-    fn open(app: &adw::Application) {
+    fn open(app: &adw::Application) -> adw::ApplicationWindow {
         let ball = adw::PreferencesGroup::builder().title(t("Ball")).build();
         let choice = gtk::FlowBox::builder()
             .selection_mode(gtk::SelectionMode::None)
@@ -197,7 +278,7 @@ impl Window {
                 this.fill();
             }
         });
-        window.present();
+        window
     }
 
     fn connect(self: &Rc<Self>) {

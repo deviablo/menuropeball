@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+- New entry "Update" in the menu of the icon: says whether there is a newer version and leads to GitHub
+- Safer against faulty messages from other programs (zbus RUSTSEC-2026-0740)
+
 ## 1.1.1
 
 - A click on the icon in the panel hides the ball or shows it again; its menu now only has the settings and quit application

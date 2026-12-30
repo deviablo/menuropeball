@@ -98,6 +98,12 @@ impl ksni::Tray for Tray {
             }
             .into(),
             StandardItem {
+                label: t("Update").into(),
+                activate: Box::new(|tray: &mut Self, token| tray.wish(Wish::LookForUpdates(token))),
+                ..Default::default()
+            }
+            .into(),
+            StandardItem {
                 label: t("Quit application").into(),
                 activate: Box::new(|tray: &mut Self, _| tray.wish(Wish::Quit)),
                 ..Default::default()
