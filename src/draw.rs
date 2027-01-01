@@ -158,7 +158,6 @@ pub struct Painter {
 }
 
 impl Painter {
-    /// The ball, if there is one, and the game around it.
     pub fn scene(
         &mut self,
         pixmap: &mut PixmapMut,
@@ -199,7 +198,6 @@ impl Painter {
 
         if let Some(path) = rope_path(toy) {
             let colour = toy.settings().rope_colour;
-            // A yo-yo hangs on a thin string.
             let width = if toy.settings().design == Design::YoYo { 0.55 } else { 1.0 };
             line(pixmap, ts, &path, 5.0 * width, rgb(darker(colour), 255));
             line(pixmap, ts, &path, 2.6 * width, rgb(colour, 255));
@@ -761,7 +759,6 @@ mod tests {
         assert!(p.red() > p.blue());
     }
 
-    /// Something like a wallpaper.
     fn backdrop(width: u32, height: u32) -> Pixmap {
         let mut scene = Pixmap::new(width, height).unwrap();
         let (w, h) = (width as f32, height as f32);
@@ -860,7 +857,6 @@ mod tests {
             let ts = Transform::identity();
             let big = picture(design, 140).unwrap();
             sheet.draw_pixmap(x + 10, 10, big.as_ref(), &plain, ts, None);
-            // In the size it has on the screen.
             let size = design.body().radius * 2.0;
             let real = picture(design, size as u32).unwrap();
             let left = x + 80 - size as i32 / 2;

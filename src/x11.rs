@@ -134,7 +134,6 @@ struct App {
     /// Of the window, in pixels.
     place: Area,
     canvas: Vec<u8>,
-    /// What was painted last.
     shown: Vec<Area>,
     /// None while the ball is at rest.
     next_frame: Option<Instant>,
@@ -313,7 +312,6 @@ impl App {
         Ok(())
     }
 
-    /// Clicks only on the ball.
     fn set_grip(&self) -> Anything<()> {
         let strips = self.game.toy.as_ref().map(|t| draw::grip(t, self.scale)).unwrap_or_default();
         let strips: Vec<Rectangle> = strips

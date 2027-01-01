@@ -54,7 +54,6 @@ use wayland_protocols::wp::{
 const LEFT_BUTTON: u32 = 0x110;
 const RIGHT_BUTTON: u32 = 0x111;
 
-/// The connection to a desktop on which this can work.
 pub struct Desktop {
     conn: Connection,
     globals: GlobalList,
@@ -130,7 +129,6 @@ struct Screen {
     height: i32,
     /// Each with the areas that were painted into it last.
     buffers: Vec<(Buffer, Vec<Area>)>,
-    /// What the desktop is showing right now.
     shown: Option<Vec<Area>>,
 }
 
@@ -301,7 +299,6 @@ impl App {
             buffer.attach_to(surface)?;
             place.viewport.set_destination(size.0 as i32, size.1 as i32);
 
-            // Clicks only on the ball: a stack of strips in the shape of a disc.
             let region = Region::new(&self.compositor)?;
             for [x, y, width, height] in toy.map(|t| draw::grip(t, 1.0)).unwrap_or_default() {
                 region.add(x, y, width, height);

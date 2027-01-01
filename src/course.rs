@@ -62,7 +62,6 @@ pub struct Buzzer {
     /// Where its front looks to, of length 1.
     pub front: Vec2,
     age: f32,
-    /// Seconds since it was hit.
     hit: Option<f32>,
     /// Where the rope hangs to hit it.
     hook: Vec2,
@@ -238,7 +237,6 @@ impl Course {
         }
     }
 
-    /// Takes the rope to where the next buzzer can be hit from.
     fn move_rope(&mut self, toy: &mut Toy) {
         let Some(next) = &self.next else { return };
         toy.hang_at(next.hook);
@@ -271,7 +269,6 @@ impl Course {
         }
     }
 
-    /// Nothing is to be seen any more.
     pub fn hide(&mut self) {
         self.confetti.clear();
         self.label = None;
@@ -280,7 +277,6 @@ impl Course {
         }
     }
 
-    /// From where a ghost has hit the buzzer.
     #[cfg(test)]
     pub fn aim(&self) -> Option<Vec2> {
         self.buzzer.as_ref().map(|b| b.from)
@@ -509,7 +505,6 @@ fn arrives(mut ghost: Toy, cut: Option<f32>, pos: Vec2) -> bool {
     })
 }
 
-/// It touches the buzzer from below, and hard enough.
 fn strikes(toy: &Toy, pos: Vec2) -> bool {
     let hard = hard(toy);
     touches(toy, pos) && -toy.velocity().y >= hard * 0.7 && toy.velocity().length() >= hard
@@ -779,7 +774,6 @@ mod tests {
         assert_eq!(course.streak, 1, "the new ball does not end the streak");
         assert!(course.buzzer().unwrap().pos != pos);
 
-        // And the colour.
         let mut course = Course::new(1);
         course.celebrate(pos, vec2(0.0, 1.0), true);
         assert!(course.confetti.iter().all(|p| GOLD.contains(&p.colour)));

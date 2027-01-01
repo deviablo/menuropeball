@@ -15,7 +15,6 @@ use std::time::{Instant, SystemTime};
 /// What the panel icon and the settings window ask for.
 #[derive(Debug)]
 pub enum Wish {
-    /// Hides the ball, or brings it back.
     Toggle,
     /// With the token that lets the window come to the front.
     OpenSettings(Option<String>),

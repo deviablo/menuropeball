@@ -121,7 +121,6 @@ impl Toy {
         }
         self.angle += self.spin * STEP;
 
-        // The string is always straight.
         let (last, span) = (self.rope.len() - 1, self.pos - self.anchor);
         for (i, p) in self.rope.iter_mut().enumerate() {
             p.prev = p.pos;

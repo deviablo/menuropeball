@@ -74,7 +74,6 @@ pub struct Settings {
     pub rope_stiffness: f32,
     /// 0xRRGGBB
     pub rope_colour: u32,
-    /// Whether there is something to aim at.
     pub buzzers: bool,
 }
 

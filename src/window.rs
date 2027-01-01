@@ -323,7 +323,6 @@ impl Window {
         });
     }
 
-    /// From the settings to the controls.
     fn fill(&self) {
         let s = self.settings.get();
         self.filling.set(true);
@@ -349,7 +348,6 @@ impl Window {
         self.buzzers.set_sensitive(self.roped.is_active());
     }
 
-    /// From a control to the settings and on to the ball.
     fn change(&self, change: impl FnOnce(&mut Settings)) {
         if self.filling.get() {
             return;

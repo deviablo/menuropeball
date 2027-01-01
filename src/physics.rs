@@ -58,15 +58,16 @@ const STIFFEST: f32 = 400.0;
 /// Extra drag for slow movement, so that the ball comes to rest at some point.
 const SLOW_DRAG: f32 = 1.2;
 /// How much a stretched rope brakes, 1 is no swinging at all: always, and in
-/// the first moment of a shot at the buzzers, where it has to sling.
+/// the first moment of a shot at the buzzer, where it has to sling.
 const ROPE_BRAKES: f32 = 0.42;
 const SLING_BRAKES: f32 = 0.08;
 const SLING_TIME: f32 = 1.0;
 /// A buzzer never lets go of a ball slower than this.
 const KICK: f32 = 1100.0;
+/// For so many seconds the air hardly brakes a ball that a buzzer has flung.
 const KICKED_WIND: f32 = 0.0002;
 const KICKED: f32 = 2.0;
-/// The most drag there is in this moment.
+/// The most drag there is in the first moment of a shot.
 const WHIZZES: f32 = 0.002;
 /// How fast the rope glides to a new place, at most.
 const GLIDES: f32 = 1100.0;
@@ -111,7 +112,6 @@ struct Drag {
     samples: VecDeque<(f64, Vec2)>,
 }
 
-/// The ball was pulled and let go.
 #[derive(Clone, Copy)]
 pub struct Shot {
     pub number: u32,
@@ -125,7 +125,6 @@ pub struct Toy {
     spool: Spool,
     size: Vec2,
     anchor: Vec2,
-    /// Where the anchor is gliding to.
     goal: Option<Vec2>,
     pos: Vec2,
     vel: Vec2,
@@ -211,7 +210,6 @@ impl Toy {
         toy
     }
 
-    /// The ball is new and starts there.
     pub fn start_at(&mut self, anchor: Vec2) {
         (self.anchor, self.goal) = (anchor, None);
         self.pos = self.inside(anchor + vec2(1.0, 0.0));
@@ -275,7 +273,6 @@ impl Toy {
         self.shot
     }
 
-    /// Takes the ball somewhere and lets it go with a speed.
     #[cfg(test)]
     pub fn shoot(&mut self, from: Vec2, vel: Vec2) {
         let ball = self.pos;
@@ -383,7 +380,7 @@ impl Toy {
         if self.body.reel { self.spool.out } else { self.rope_length() }
     }
 
-    /// The first moment of a shot at the buzzers.
+    /// The first moment after a shot, or after a buzzer has flung the ball.
     fn slings(&self) -> bool {
         self.set.buzzers
             && (self.kicked > KICKED - SLING_TIME || self.shot.is_some_and(|s| s.age < SLING_TIME))
