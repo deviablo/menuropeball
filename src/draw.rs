@@ -72,13 +72,13 @@ fn cut([x0, y0, x1, y1]: [f32; 4], scale: f32, width: i32, height: i32) -> Area 
 }
 
 /// All areas that `Painter::scene` may touch. Many small ones, as the space
-/// between ball, buzzers and confetti would be a lot to clear and send.
+/// between ball, buzzer and confetti would be a lot to clear and send.
 pub fn areas(toy: Option<&Toy>, course: &Course, scale: f32, width: i32, height: i32) -> Vec<Area> {
     let around = |p: Vec2, r: f32| cut([p.x - r, p.y - r, p.x + r, p.y + r], scale, width, height);
     let mut all = Vec::new();
     if let Some(toy) = toy {
         all.push(area(toy, scale, width, height));
-        all.extend(course.buzzers().map(|b| around(b.pos, AROUND)));
+        all.extend(course.buzzer().map(|b| around(b.pos, AROUND)));
     }
     all.extend(course.confetti().iter().map(|p| around(p.pos, p.size.length() / 2.0 + 1.0)));
     if let Some(label) = course.label() {
@@ -168,7 +168,7 @@ impl Painter {
     ) {
         let ts = Transform::from_scale(scale, scale);
         if let Some(toy) = toy {
-            for buzzer in course.buzzers() {
+            if let Some(buzzer) = course.buzzer() {
                 paint_buzzer(pixmap, ts, buzzer);
             }
             self.paint(pixmap, toy, scale);
@@ -625,17 +625,16 @@ mod tests {
             let set = Settings::DEFAULT;
             let mut toy = Toy::new(w as f32 / scale, h as f32 / scale, set);
             let mut course = Course::new(4 + n as u64);
-            course.new_ball(&toy);
-            assert_eq!(course.buzzers().count(), 2);
+            course.new_ball(&mut toy);
+            assert!(course.buzzer().is_some());
             let mut painter = Painter::default();
             let (mut confetti, mut labels) = (0, 0);
             for frame in 0..2400 {
                 course.advance(Some(&mut toy), 1.0 / 60.0);
-                if frame % 240 == 59 {
-                    let mut aims = (0..2).filter_map(|i| course.aim(i));
-                    if let Some((from, vel, _)) = aims.find(|a| a.2.is_none()) {
-                        toy.shoot(from, vel);
-                    }
+                if frame % 240 == 59
+                    && let Some(from) = course.aim()
+                {
+                    toy.shoot(from, Vec2::default());
                 }
                 if frame % 11 != 0 {
                     continue;
@@ -660,17 +659,16 @@ mod tests {
         let dir = std::env::var("PREVIEW_DIR").unwrap();
         let mut toy = Toy::new(1200.0, 640.0, Settings { rope_length: 200.0, ..Settings::DEFAULT });
         let mut course = Course::new(12);
-        course.new_ball(&toy);
+        course.new_ball(&mut toy);
         let (mut shown, mut lit_for) = (0, 0);
         for frame in 0..9000 {
             course.advance(Some(&mut toy), 1.0 / 60.0);
             if frame % 240 == 59
-                && let Some((from, vel, _)) =
-                    (0..2).filter_map(|i| course.aim(i)).find(|a| a.2.is_none())
+                && let Some(from) = course.aim()
             {
-                toy.shoot(from, vel);
+                toy.shoot(from, Vec2::default());
             }
-            let lit = course.buzzers().any(Buzzer::is_lit) && course.label().is_some();
+            let lit = course.buzzer().is_some_and(Buzzer::is_lit) && course.label().is_some();
             lit_for = if lit { lit_for + 1 } else { 0 };
             if shown < 4 && lit_for == 50 {
                 let mut cell = Pixmap::new(1800, 960).unwrap();
@@ -712,55 +710,44 @@ mod tests {
         assert!(!under(&toy, mouse), "the click belongs to the windows again");
     }
 
-    /// Pairs of buzzers and the way of the ball that hits both, see `preview`.
+    /// Four places one after the other, each with a way that hits, see `preview`.
     #[test]
     #[ignore]
-    fn pairs_picture() {
+    fn places_picture() {
         let dir = std::env::var("PREVIEW_DIR").unwrap();
         let (w, h) = (1200, 710);
         let mut sheet = Pixmap::new(2 * w + 20, 2 * h + 20).unwrap();
         sheet.fill(Color::WHITE);
-        let designs = [Design::Basketball, Design::Football, Design::Tennis, Design::YoYo];
-        for (n, design) in designs.into_iter().enumerate() {
-            let size = vec2(1975.0, 1170.0);
-            let set = Settings { design, ..Settings::DEFAULT };
-            let mut toy = Toy::new(size.x, size.y, set);
-            let mut course = Course::new(n as u64 * 7 + 4);
-            course.new_ball(&toy);
+        let size = vec2(1975.0, 1170.0);
+        let mut toy = Toy::new(size.x, size.y, Settings::DEFAULT);
+        let mut course = Course::new(8);
+        course.new_ball(&mut toy);
+        let scale = w as f32 / size.x;
+        let ts = Transform::from_scale(scale, scale);
+        for n in 0..4 {
             for _ in 0..1200 {
                 course.advance(Some(&mut toy), 1.0 / 60.0);
             }
-            let scale = w as f32 / size.x;
             let mut cell = Pixmap::new(w, h).unwrap();
             Painter::default().scene(&mut cell.as_mut(), Some(&toy), &course, scale);
-            let aim = course.double().next().unwrap();
-            toy.shoot(aim.0, aim.1);
+            let from = course.aim().unwrap();
+            toy.shoot(from, Vec2::default());
             let mut way = PathBuilder::new();
-            way.move_to(aim.0.x, aim.0.y);
-            for i in 0..600 {
-                if aim.2.is_some_and(|cut| i as f32 / 120.0 >= cut) && !toy.is_leaving() {
-                    toy.cut();
-                    let dot = circle(toy.ball(), 11.0);
-                    let white = Shader::SolidColor(Color::WHITE);
-                    fill(&mut cell.as_mut(), Transform::from_scale(scale, scale), dot, white);
-                }
+            way.move_to(from.x, from.y);
+            while !course.buzzer().is_some_and(Buzzer::is_lit) {
                 course.advance(Some(&mut toy), 1.0 / 120.0);
                 way.line_to(toy.ball().x, toy.ball().y);
-                if course.buzzers().filter(|b| b.is_lit()).count() == 2 {
-                    break;
-                }
             }
-            let ts = Transform::from_scale(scale, scale);
             line(&mut cell.as_mut(), ts, &way.finish().unwrap(), 5.0, rgb(0xffe27a, 255));
             for p in cell.data_mut().as_chunks_mut::<4>().0 {
                 p.swap(0, 2);
             }
-            let (x, y) = ((n as u32 % 2 * (w + 20)) as i32, (n as u32 / 2 * (h + 20)) as i32);
+            let (x, y) = ((n % 2 * (w + 20)) as i32, (n / 2 * (h + 20)) as i32);
             let (plain, ts) = (PixmapPaint::default(), Transform::identity());
             sheet.draw_pixmap(x, y, backdrop(w, h).as_ref(), &plain, ts, None);
             sheet.draw_pixmap(x, y, cell.as_ref(), &plain, ts, None);
         }
-        sheet.save_png(format!("{dir}/pairs.png")).unwrap();
+        sheet.save_png(format!("{dir}/places.png")).unwrap();
     }
 
     #[test]

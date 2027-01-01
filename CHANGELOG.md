@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2
+
+- Only one buzzer, always on the upper edge of the screen
+- After a hit the rope glides along the edge to the next buzzer: pulling and letting go is enough to hit it, with every ball
+
 ## 1.2.1
 
 - The buzzers are only at the top, left and right, never at the bottom

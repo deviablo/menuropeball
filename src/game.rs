@@ -96,8 +96,8 @@ impl Game {
     fn show(&mut self) {
         let (width, height) = self.size;
         if width > 0 && height > 0 {
-            let toy = Toy::new(width as f32, height as f32, self.settings);
-            self.course.new_ball(&toy);
+            let mut toy = Toy::new(width as f32, height as f32, self.settings);
+            self.course.new_ball(&mut toy);
             self.toy = Some(toy);
             self.last_frame = None;
         }
@@ -153,7 +153,7 @@ impl Game {
     }
 }
 
-/// Only so that the buzzers are not always in the same places.
+/// Only so that the buzzer is not always in the same places.
 fn seed() -> u64 {
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
     now.map_or(1, |t| t.as_nanos() as u64)

@@ -13,8 +13,8 @@
     <ul>
       <li>Nine toys from table tennis ball to car tyre, each with its own size and physics</li>
       <li xml:lang="de">Neun Gegenstände vom Tischtennisball bis zum Autoreifen, jeder mit eigener Größe und Physik</li>
-      <li>Two buzzers on the edges of the screen to hit, with confetti</li>
-      <li xml:lang="de">Zwei Buzzer an den Bildschirmrändern zum Treffen, mit Konfetti</li>
+      <li>A buzzer on the upper edge of the screen to hit, with confetti</li>
+      <li xml:lang="de">Ein Buzzer am oberen Bildschirmrand zum Treffen, mit Konfetti</li>
       <li>Clicks next to the ball go to the windows below</li>
       <li xml:lang="de">Klicks neben den Ball gehen an die Fenster darunter</li>
       <li>Runs on COSMIC, GNOME, KDE Plasma, Sway, Hyprland and X11 desktops</li>
@@ -32,6 +32,7 @@
   <content_rating type="oars-1.1"/>
   <supports><control>pointing</control></supports>
   <releases>
+    <release version="1.2.2" date="2027-01-01"/>
     <release version="1.2.1" date="2026-12-30"/>
     <release version="1.2.0" date="2026-12-30"/>
     <release version="1.1.2" date="2026-12-30"/>

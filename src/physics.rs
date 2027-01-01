@@ -68,6 +68,8 @@ const KICKED_WIND: f32 = 0.0002;
 const KICKED: f32 = 2.0;
 /// The most drag there is in this moment.
 const WHIZZES: f32 = 0.002;
+/// How fast the rope glides to a new place, at most.
+const GLIDES: f32 = 1100.0;
 /// So long after letting go the rope can be cut without touching the ball.
 const CUT_TIME: f32 = 2.5;
 const WALL_GRIP: f32 = 0.98;
@@ -123,6 +125,8 @@ pub struct Toy {
     spool: Spool,
     size: Vec2,
     anchor: Vec2,
+    /// Where the anchor is gliding to.
+    goal: Option<Vec2>,
     pos: Vec2,
     vel: Vec2,
     /// Where the ring sits; 0 is the top of the ball, clockwise.
@@ -168,6 +172,7 @@ impl Toy {
             spool: Spool::new(body.radius),
             size: vec2(width, height),
             anchor,
+            goal: None,
             pos,
             vel: vec2(60.0, 0.0),
             angle: 0.0,
@@ -191,18 +196,51 @@ impl Toy {
         }
     }
 
-    /// A ball just let go, `far` from the anchor in a direction.
-    pub(crate) fn ghost(size: Vec2, set: Settings, direction: Vec2, far: f32, vel: Vec2) -> Toy {
+    /// A ball that hangs at `anchor` and was just let go somewhere.
+    pub(crate) fn ghost(size: Vec2, set: Settings, anchor: Vec2, from: Vec2) -> Toy {
         let mut toy = Toy::new(size.x, size.y, set);
         toy.ghost = true;
-        toy.pos = toy.inside(toy.anchor + direction * far);
-        toy.vel = vel;
-        toy.shot = Some(Shot { number: 0, from: toy.pos, age: 0.0 });
+        toy.anchor = anchor;
+        toy.pos = toy.inside(from);
+        toy.vel = Vec2::default();
         if toy.is_yo_yo() {
             toy.pos = toy.within_string(toy.pos);
             toy.release_yo_yo(1.0, SHOT_WAY);
         }
+        toy.shot = Some(Shot { number: 0, from: toy.pos, age: 0.0 });
         toy
+    }
+
+    /// The ball is new and starts there.
+    pub fn start_at(&mut self, anchor: Vec2) {
+        (self.anchor, self.goal) = (anchor, None);
+        self.pos = self.inside(anchor + vec2(1.0, 0.0));
+        self.rope = straight_rope(anchor, anchor, self.rope_length());
+    }
+
+    /// The anchor glides there and takes rope and ball along.
+    pub fn hang_at(&mut self, anchor: Vec2) {
+        if self.leaving.is_none() && self.anchor != anchor {
+            self.goal = Some(anchor);
+            self.wake();
+        }
+    }
+
+    fn glide(&mut self) {
+        let Some(goal) = self.goal else { return };
+        let way = goal - self.anchor;
+        let step = (way.length() * 5.0 + 40.0).min(GLIDES) * STEP;
+        if way.length() <= step {
+            (self.anchor, self.goal) = (goal, None);
+        } else {
+            self.anchor = self.anchor + way * (step / way.length());
+        }
+        self.wake();
+    }
+
+    /// A yo-yo: its string does not stretch.
+    pub fn is_on_a_string(&self) -> bool {
+        self.body.reel
     }
 
     pub fn anchor(&self) -> Vec2 {
@@ -281,7 +319,11 @@ impl Toy {
         }
         let old = std::mem::replace(&mut self.set, set);
         self.body = set.design.body();
-        let moved = std::mem::replace(&mut self.anchor, anchor(self.size.x, &set)) != self.anchor;
+        // In the game it stays where it is until there is a better place.
+        let moved = (old.buzzers, old.roped) != (set.buzzers, set.roped);
+        if moved {
+            (self.anchor, self.goal) = (anchor(self.size.x, &set), None);
+        }
         self.pos = self.inside(self.pos);
         if !set.roped {
             self.rope.clear();
@@ -326,7 +368,8 @@ impl Toy {
     /// In the game never more than a good third of the screen, or no pull would
     /// make the rope taut.
     fn rope_length(&self) -> f32 {
-        let most = if self.set.buzzers { (self.size.y * 0.36).max(60.0) } else { f32::MAX };
+        let most =
+            if self.set.buzzers { (self.size.y * 0.36).clamp(60.0, 400.0) } else { f32::MAX };
         self.set.rope_length.min(most)
     }
 
@@ -348,12 +391,19 @@ impl Toy {
 
     /// Pull of the stretched rope per pixel; it hangs GRAVITY / this longer.
     fn stiffness(&self) -> f32 {
-        SOFTEST * (STIFFEST / SOFTEST).powf(self.set.rope_stiffness)
+        let set = SOFTEST * (STIFFEST / SOFTEST).powf(self.set.rope_stiffness);
+        // In the game a heavy one needs a rope that can fling it.
+        if self.set.buzzers { set.max(SOFTEST * self.body.mass) } else { set }
     }
 
     pub fn resize(&mut self, width: f32, height: f32) {
         self.size = vec2(width, height);
-        self.anchor = anchor(width, &self.set);
+        self.goal = None;
+        self.anchor = if self.set.buzzers && self.set.roped {
+            vec2(self.anchor.x.min(width), 0.0)
+        } else {
+            anchor(width, &self.set)
+        };
         self.pos = self.inside(self.pos);
         self.wake();
     }
@@ -471,6 +521,7 @@ impl Toy {
             shot.age += STEP;
         }
         self.kicked -= STEP;
+        self.glide();
         if self.is_yo_yo() {
             let still = self.step_yo_yo();
             self.still_for = if still { self.still_for + STEP } else { 0.0 };
@@ -650,8 +701,8 @@ impl Toy {
     }
 }
 
-/// Usually on the right, where it is less in the way. In the game it hangs in
-/// the middle, or the left edge would be out of reach.
+/// Usually on the right, where it is less in the way. In the game it starts in
+/// the middle and moves on from there.
 fn anchor(width: f32, set: &Settings) -> Vec2 {
     vec2(width * if set.buzzers && set.roped { 0.5 } else { 0.75 }, 0.0)
 }
@@ -1022,7 +1073,7 @@ mod tests {
         let mut size = vec2(W, H);
         let mut toy = Toy::new(size.x, size.y, set);
         let mut course = crate::course::Course::new(1);
-        course.new_ball(&toy);
+        course.new_ball(&mut toy);
         let mut now = 0.0;
         for _ in 0..12_000 {
             now += random(100) as f64 / 1000.0;
@@ -1066,7 +1117,7 @@ mod tests {
             }
             if toy.is_gone() {
                 toy = Toy::new(size.x, size.y, set);
-                course.new_ball(&toy);
+                course.new_ball(&mut toy);
             }
         }
     }
